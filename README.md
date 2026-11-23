@@ -334,7 +334,11 @@ node ./bin/marineverse.js globe races list --columns key,name,state
 node ./bin/marineverse.js globe races leaderboard RACE_PUBLIC_KEY --columns position,name,distance
 ```
 
-`globe boats show BOAT_UUID` returns the current state and weather in one request. JSON adds the boat's `awa` (apparent wind angle, °), `time_since_last_update_seconds` (how long since the simulation last updated the boat), `in_port`, and `crew_role`, plus:
+`globe boats show BOAT_UUID` returns the current state and weather in one request. Boat JSON includes `heading`, `awa`, `twa`, `aws`, `tws`, `course_over_ground`, `speed_over_ground_in_kts`, `true_wind_direction`, `current_direction`, `current_speed_in_kts`, `readings_sampled_at` and `readings_source`, plus `time_since_last_update_seconds` (how long since the simulation last updated the boat), `in_port`, and `crew_role`.
+
+`awa`/`twa` are apparent/true coming-from angles relative to the bow, positive starboard, with +180° astern; `aws`/`tws` are apparent/true wind speeds in knots. Bearings are true degrees; wind direction is coming-from and current direction is towards. `readings_source` distinguishes a saved native app sample (`native`) from an offline simulation estimate (`offline`); `readings_sampled_at` is its UTC sample time. Null values are unavailable. History logs (`--type logs`) carry the same signed `twa`/`awa` per entry. These are last-known samples, not a live telemetry stream.
+
+The same request returns:
 
 - `weather`: the forecast at the boat's position as time-aligned arrays of up to six hourly samples starting at the current UTC hour (`time`, `wind_speed_10m`, `wind_direction_10m`, `wind_gusts_10m`, `wave_height`, `wave_direction`, `ocean_current_velocity`, `ocean_current_direction`, `visibility`, `weather_code`), or `null` when no forecast is available. Marine fields are `null` where no marine forecast exists.
 - `weather_now`: the value interpolated to the current minute, as the simulation does (`wind_speed_kn`, `wind_direction_deg`, `wind_gusts_kn`, `wave_height_m`, `wave_direction_deg`, `current_speed_kn`, `current_direction_deg`). It is a forecast estimate, not a sensor reading, and is `null` when the available forecast does not start at the current hour, for example an older fallback forecast.
@@ -346,6 +350,7 @@ It does not load logs, tracks, statistics, passages, crew, or races. Optional ta
 ```sh
 marineverse globe boats show BOAT_UUID --columns name,heading,speed,main,jib,wind,wind-dir,current,wave,update-age,in-port
 marineverse globe boats list --mine --columns name,heading,speed,wind,update-age
+marineverse globe boats show BOAT_UUID --columns name,cog,sog,twa,awa,tws,aws,readings-source,readings-time
 ```
 
 `globe boats profile BOAT_UUID --json` (public, no login) keeps these sections of the public profile: `boat`, `weather` (forecast arrays), `last_port_call`, `boat_stats` (overall distance and yearly, monthly, and daily distance history in nm), `passages` (the latest 20, with start and end ports, times, duration, and rhumb-line distance), `seas_visited`, and `races`. Tracking logs, track geometry, crew members, and owner-only data are not included.

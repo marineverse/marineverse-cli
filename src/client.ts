@@ -25,7 +25,12 @@ function identifier(value: string): string {
 }
 export function boat(value: any) {
   const data = pick(value, ['uuid', 'name', 'heading', 'location_name', 'latitude', 'longitude', 'p_lat', 'p_lng', 'last_speed_kts', 'last_speed_in_kts', 'mainsail_hoist', 'jib_hoist', 'is_anchored', 'is_owner', 'is_crew',
-    'awa', 'time_since_last_update_seconds', 'in_port', 'crew_role', 'weather_now', 'anchor', 'battery_capacity_wh', 'battery_energy_wh']);
+    'time_since_last_update_seconds', 'in_port', 'crew_role', 'weather_now', 'anchor', 'battery_capacity_wh', 'battery_energy_wh']);
+  // The server's flat readings: signed awa/twa, null when unavailable.
+  for (const field of ['awa', 'twa', 'aws', 'tws', 'course_over_ground', 'speed_over_ground_in_kts',
+    'true_wind_direction', 'current_direction', 'current_speed_in_kts', 'readings_sampled_at', 'readings_source']) {
+    data[field] = value[field] ?? null;
+  }
   if (typeof data.uuid !== 'string') throw new CliError('INVALID_RESPONSE', 'Boat response is missing its UUID.');
   data.latitude = data.latitude ?? data.p_lat ?? null;
   data.longitude = data.longitude ?? data.p_lng ?? null;
@@ -204,7 +209,7 @@ export class MarineVerseClient {
     const result = object(await this.auth.get(`/api/v3/globe_boats/${identifier(uuid)}/history?${query}`));
     const port = (value: any) => value == null ? null : pick(value, ['uuid', 'name', 'p_lat', 'p_lng', 'typeName']);
     const item: (value: any) => Record<string, unknown> = ({
-      logs: (entry: any) => ({ ...pick(entry, ['timestamp', 'heading', 'last_speed_in_kts', 'sog', 'wind_speed', 'current_speed', 'awa', 'offline', 'event']),
+      logs: (entry: any) => ({ ...pick(entry, ['timestamp', 'heading', 'last_speed_in_kts', 'sog', 'wind_speed', 'current_speed', 'twa', 'awa', 'readings_source', 'offline', 'event']),
         latitude: entry.p_lat ?? null, longitude: entry.p_lng ?? null }),
       'port-calls': (call: any) => ({ port: pick(call.port, ['name', 'uuid']), ...pick(call, ['event_type', 'event_timestamp']) }),
       passages: (passage: any) => ({ ...pick(passage, ['uuid', 'departedAt', 'arrivedAt', 'durationSeconds', 'rhumbDistanceNm']),

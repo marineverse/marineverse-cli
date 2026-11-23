@@ -702,14 +702,16 @@ test('public boat profile JSON keeps an allowlist of useful sections and drops p
 test('boats history reads one bounded type per request and pages with the server cursor', async () => {
   await signedIn();
   boatSnapshot = { history: {
-    first: { items: [{ timestamp: '2026-09-30T12:02:00Z', p_lat: 1.3, p_lng: 2.3, heading: 110, last_speed_in_kts: 6.5, wind_speed: 12, offline: true }], next_cursor: 'CURSOR1', oldest_available_at: '2026-09-29T12:00:00Z' },
+    first: { items: [{ timestamp: '2026-09-30T12:02:00Z', p_lat: 1.3, p_lng: 2.3, heading: 110, last_speed_in_kts: 6.5, wind_speed: 12, twa: -90, awa: -69.4, readings_source: 'offline', offline: true }], next_cursor: 'CURSOR1', oldest_available_at: '2026-09-29T12:00:00Z' },
     CURSOR1: { items: [{ timestamp: '2026-09-30T12:01:00Z', p_lat: 1.2, p_lng: 2.2, event: 'teleport' }], next_cursor: null, oldest_available_at: '2026-09-29T12:00:00Z' },
   } };
   const first = (await cli('--json', 'globe', 'boats', 'history', 'boat-key', '--limit', '1', '--since', '2026-09-30T00:00:00Z')).json().data;
-  assert.deepEqual(first.items[0], { timestamp: '2026-09-30T12:02:00Z', heading: 110, last_speed_in_kts: 6.5, wind_speed: 12, offline: true, latitude: 1.3, longitude: 2.3 });
+  assert.deepEqual(first.items[0], { timestamp: '2026-09-30T12:02:00Z', heading: 110, last_speed_in_kts: 6.5, wind_speed: 12, twa: -90, awa: -69.4, readings_source: 'offline', offline: true, latitude: 1.3, longitude: 2.3 });
   assert.equal(first.next_cursor, 'CURSOR1');
   const query = new URL(requests.at(-1).path, 'http://localhost').searchParams;
   assert.deepEqual(Object.fromEntries(query), { type: 'logs', limit: '1', since: '2026-09-30T00:00:00Z' });
+  // Added by AI - main use case: log tables show signed TWA and AWA columns.
+  assert.match((await cli('globe', 'boats', 'history', 'boat-key')).stdout, /TWA \(°\)\s+AWA \(°\)\s+NOTE\n.*-90\s+-69\.4\s+offline/);
   const second = await cli('globe', 'boats', 'history', 'boat-key', '--cursor', 'CURSOR1');
   assert.match(second.stdout, /TIME \(UTC\)\s+LATITUDE \(°\).*NOTE\n2026-09-30T12:01:00Z\s+1\.20000\s+2\.20000.*teleport\nOldest retained log: 2026-09-29T12:00:00Z\n$/s);
   assert.doesNotMatch(second.stdout, /More records/);
@@ -726,6 +728,39 @@ test('boats history reads one bounded type per request and pages with the server
   assert.equal((await cli('globe', 'boats', 'history', 'boat-key', '--limit', '500')).code, 2);
   assert.equal((await cli('globe', 'boats', 'history', 'boat-key', '--type', 'tracks')).code, 2);
   assert.equal(requests.length, 0);
+});
+// Added by AI - main compatibility case: preserve paired signed readings, nulls and provenance without leaking unrelated fields.
+test('boats preserve flat signed readings independently of weather', async () => {
+  await signedIn();
+  const readings = { heading: 199.2, course_over_ground: null, speed_over_ground_in_kts: 0,
+    true_wind_direction: 241.3, tws: 6.9, twa: 42.1,
+    awa: -29, aws: 8.25, current_direction: null, current_speed_in_kts: 0,
+    readings_sampled_at: '2026-11-23T04:00:00.123Z', readings_source: 'native' };
+  Object.assign(currentBoat, readings, { internal_id: 123,
+    readings: readings, true_wind_angle: 42.1, apparent_wind_angle: -29 });
+  const data = (await cli('globe', 'boats', 'show', 'boat-key', '--json')).json().data.boat;
+  for (const [key, value] of Object.entries(readings)) assert.deepEqual(data[key], value);
+  for (const key of ['readings', 'true_wind_angle', 'apparent_wind_angle', 'internal_id']) assert.equal(Object.hasOwn(data, key), false);
+  const columns = 'name,cog,sog,twa,awa,tws,aws,readings-source,readings-time';
+  const rendered = await cli('globe', 'boats', 'list', '--mine', '--columns', columns);
+  assert.match(rendered.stdout, /COG \(°\).*SOG \(kn\).*TWA \(°\).*AWA \(°\).*TWS \(kn\).*AWS \(kn\)/);
+  assert.match(rendered.stdout, /Boat\s+—\s+0\s+42\.1\s+-29\s+6\.9\s+8\.3\s+native\s+2026-11-23T04:00:00\.123Z/);
+  assert.equal(requests.some(r => r.path.includes('include=weather')), false);
+  currentBoat.readings_source = 'offline';
+  assert.equal((await cli('globe', 'boats', 'show', 'boat-key', '--json')).json().data.boat.readings_source, 'offline');
+});
+// Added by AI - critical null case: missing readings stay unavailable and forecast wind is never shown as a reading.
+test('boats with missing or null readings leave readings unavailable', () => {
+  for (const snapshot of [{}, { awa: null, twa: null, course_over_ground: null, speed_over_ground_in_kts: null }]) {
+    const data = boat({ uuid: 'boat-key', weather_now: { wind_speed_kn: 12 }, ...snapshot });
+    assert.equal(Object.hasOwn(data, 'readings'), false);
+    assert.equal(data.course_over_ground, null);
+    assert.equal(data.speed_over_ground_in_kts, null);
+    assert.equal(data.awa, null);
+    const output = human({ boat: data }, ['cog', 'sog', 'twa', 'awa', 'tws', 'aws']);
+    assert.match(output, /—\s+—\s+—\s+—\s+—\s+—$/);
+    assert.doesNotMatch(output, /12/);
+  }
 });
 test('boats list requests weather only when a weather column is selected', async () => {
   await signedIn();
@@ -926,7 +961,9 @@ test('followed boats list, follow and unfollow use normal login, are not retried
   assert.equal(listed.code, 0, listed.stdout);
   assert.deepEqual(requests.map(r => [r.method, r.path, r.authorization]), [['GET', '/api/v3/globe_boats/followed', 'Bearer access-0']]);
   const { id, owner, ...fields } = followedBoat;
-  assert.deepEqual(listed.json().data.boats, [{ ...fields, owner: { name: 'Skipper Sam', country_code: 'NZ' }, mainsail_hoist: null, jib_hoist: null }]);
+  assert.deepEqual(listed.json().data.boats, [{ ...fields, owner: { name: 'Skipper Sam', country_code: 'NZ' }, mainsail_hoist: null, jib_hoist: null,
+    awa: null, twa: null, aws: null, tws: null, course_over_ground: null, speed_over_ground_in_kts: null,
+    true_wind_direction: null, current_direction: null, current_speed_in_kts: null, readings_sampled_at: null, readings_source: null }]);
   assert.doesNotMatch(listed.stdout, /"id"/);
   const table = await cli('globe', 'boats', 'list', '--followed', '--columns', 'name,owner,latitude,longitude,update-age');
   assert.equal(table.stdout, 'NAME        OWNER        LATITUDE (°)  LONGITUDE (°)  UPDATED (s ago)\nSea Breeze  Skipper Sam  -36.84000     174.76000      600\n');
