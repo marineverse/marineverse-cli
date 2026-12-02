@@ -333,6 +333,12 @@ function registerFeatureCommands(program: Command, services: Services): void {
     .option('--since <time>', 'Only records at or after this ISO 8601 time, such as 2026-09-30T00:00:00Z')
     .option('--cursor <cursor>', 'Continue from next_cursor of the previous page')
     .action((uuid, opts, command) => invoke(command, client => client.boatHistory(uuid, { ...opts, limit: Number(opts.limit) })));
+  boats.command('logbook <boat-uuid>').description('Read your boat’s logbook, newest first (100 entries per page)')
+    .option('--page <number>', 'Logbook page', '1')
+    .action((uuid, opts, command) => invoke(command, client => client.logbook(uuid, Number(opts.page))));
+  boats.command('log <boat-uuid>').description('Add a logbook entry with the boat’s readings at this moment (24 per boat per 24 hours, 100 with Pro)')
+    .option('--comment <text>', 'Comment, up to 1000 characters')
+    .action((uuid, opts, command) => invoke(command, client => client.logEntry(uuid, opts.comment)));
   tableCommand(boats.command('set-heading <boat-uuid>'), 'boats').requiredOption('--degrees <number>', 'Heading from 0 through 360 (360 becomes 0)')
     .action((uuid, opts, command) => {
       const heading = Number(opts.degrees);
@@ -389,6 +395,19 @@ function registerFeatureCommands(program: Command, services: Services): void {
   tableCommand(boats.command('set-throttle <boat-uuid>'), 'boats').description('Set the motor throttle')
     .requiredOption('--level <level>', 'Throttle from -1 (full astern) to 1 (full ahead)')
     .action((uuid, opts, command) => invoke(command, client => client.updateBoat(uuid, { motor_throttle: throttle(opts.level) })));
+  tableCommand(boats.command('set-steering <boat-uuid>'), 'boats').description('Choose how the boat steers while nobody sails it live (destination: owner’s Pro membership)')
+    .addOption(new Option('--mode <mode>', 'compass holds the heading, wind holds the apparent wind angle, destination steers to the destination').choices(['compass', 'wind', 'destination']).makeOptionMandatory())
+    .action((uuid, opts, command) => invoke(command, client => client.updateBoat(uuid, { steering_mode: opts.mode })));
+  tableCommand(boats.command('set-destination <boat-uuid>'), 'boats').description('Set the boat’s destination')
+    .requiredOption('--latitude <degrees>', 'Latitude from -90 to 90').requiredOption('--longitude <degrees>', 'Longitude from -180 to 180')
+    .action((uuid, opts, command) => {
+      const lat = Number(opts.latitude), lng = Number(opts.longitude);
+      if (!opts.latitude.trim() || !Number.isFinite(lat) || lat < -90 || lat > 90) usage('--latitude must be a number from -90 to 90.');
+      if (!opts.longitude.trim() || !Number.isFinite(lng) || lng < -180 || lng > 180) usage('--longitude must be a number from -180 to 180.');
+      return invoke(command, client => client.updateBoat(uuid, { destination: { lat, lng } }));
+    });
+  tableCommand(boats.command('clear-destination <boat-uuid>'), 'boats').description('Clear the destination (destination steering switches to compass)')
+    .action((uuid, _opts, command) => invoke(command, client => client.updateBoat(uuid, { destination: null })));
   tableCommand(boats.command('rename <boat-uuid>'), 'boats').requiredOption('--name <name>').description('Rename your boat (Sailing Pass required; sends the existing rename notification)')
     .action((uuid, opts, command) => {
       const name = opts.name.replace(/\s+/g, ' ').trim();
@@ -431,7 +450,7 @@ export async function run(argv: string[], services: Services = defaults, applica
         ? new CliError('FILESYSTEM_ERROR', `A local file operation failed (${errno(error)}${typeof syscall === 'string' && /^[a-z]+$/.test(syscall) ? ` during ${syscall}` : ''}). Check permissions under ${configDir()}.`, 2)
         : new CliError('INTERNAL_ERROR', 'Operation failed. Check your configuration and credential store.');
     const message = application.name ? failure.message.replace(/\bmarineverse (?=login\b|auth\b)/g, `${application.name} `) : failure.message;
-    if (argv.includes('--json')) services.stdout(`${JSON.stringify({ schema_version: 1, error: { code: failure.code, message, retry_after_seconds: failure.retryAfterSeconds, diagnostics: failure.diagnostics } })}\n`);
+    if (argv.includes('--json')) services.stdout(`${JSON.stringify({ schema_version: 1, error: { code: failure.code, message, retry_after_seconds: failure.retryAfterSeconds, diagnostics: failure.diagnostics, limit: failure.limit } })}\n`);
     else services.stderr(`${failure.code}: ${safe(message)}${failure.diagnostics ? ` (${failure.diagnostics.cause}; ${failure.diagnostics.stage}; ${failure.diagnostics.elapsed_ms}ms; ${failure.diagnostics.attempts} attempts${failure.diagnostics.request_id ? `; request ${failure.diagnostics.request_id}` : ''})` : ''}\n`);
     return failure.exitCode;
   }

@@ -25,7 +25,7 @@ function identifier(value: string): string {
 }
 export function boat(value: any) {
   const data = pick(value, ['uuid', 'name', 'heading', 'location_name', 'latitude', 'longitude', 'p_lat', 'p_lng', 'last_speed_kts', 'last_speed_in_kts', 'mainsail_hoist', 'jib_hoist', 'is_anchored', 'is_owner', 'is_crew',
-    'time_since_last_update_seconds', 'in_port', 'crew_role', 'weather_now', 'anchor', 'battery_capacity_wh', 'battery_energy_wh']);
+    'time_since_last_update_seconds', 'in_port', 'crew_role', 'weather_now', 'anchor', 'battery_capacity_wh', 'battery_energy_wh', 'steering_mode']);
   // The server's flat readings: signed awa/twa, null when unavailable.
   for (const field of ['awa', 'twa', 'aws', 'tws', 'course_over_ground', 'speed_over_ground_in_kts',
     'true_wind_direction', 'current_direction', 'current_speed_in_kts', 'readings_sampled_at', 'readings_source']) {
@@ -36,12 +36,17 @@ export function boat(value: any) {
   data.longitude = data.longitude ?? data.p_lng ?? null;
   data.mainsail_hoist = data.mainsail_hoist ?? value.mainsail_hoist_level ?? null;
   data.jib_hoist = data.jib_hoist ?? value.jib_hoist_level ?? null;
+  // The destination point without its encoded sea route; null when none is set.
+  data.destination = value.destination && pick(value.destination, ['lat', 'lng', 'name', 'remaining_nm']);
   data.motor_on = value.motor_on ?? value.engine_on;
   data.motor_throttle = value.motor_throttle ?? value.engine_throttle;
   // engine_* kept in output for scripts written against earlier releases.
   data.engine_on = data.motor_on;
   data.engine_throttle = data.motor_throttle;
   return data;
+}
+function logbookEntry(value: any) {
+  return { ...pick(value, ['id', 'recorded_at', 'source', 'comment']), author: value.author && pick(value.author, ['name', 'profile_uuid']), readings: object(value.readings) };
 }
 function raceSummary(value: any) {
   const data = pick(value, ['publicKey', 'name', 'destinationName', 'state', 'entriesCount', 'startTime', 'endTime', 'courseFeatureCount']);
@@ -189,7 +194,7 @@ export class MarineVerseClient {
   // Your active followed boats, newest activity first (at most 100).
   async followedBoats() {
     const result = object(await this.auth.get('/api/v3/globe_boats/followed', 'globe_read'));
-    return { boats: array(result.boats).map(value => ({ ...boat(value), owner: pick(value.owner, ['name', 'country_code']), ...pick(value, ['approved', 'profile_url']) })) };
+    return { boats: array(result.boats).map(value => ({ ...boat(value), owner: pick(value.owner, ['name', 'country_code']), ...pick(value, ['country_code', 'approved', 'profile_url']) })) };
   }
   // The server refuses your own boats and boats of private owners (followed through the owner's invite link on the website).
   async followBoat(uuid: string, remove: boolean) {
@@ -218,14 +223,35 @@ export class MarineVerseClient {
     return { uuid: result.uuid, type: options.type, items: array(result.items).map(item), next_cursor: result.next_cursor ?? null,
       ...pick(result, ['oldest_available_at']) };
   }
-  async updateBoat(uuid: string, change: { heading?: number; name?: string; mainsail_hoist?: number; jib_hoist?: number; motor_on?: boolean; motor_throttle?: number }) {
+  // Owner and crew read the logbook, newest first, 100 entries per page; readings stay as the server captured them.
+  async logbook(uuid: string, page = 1) {
+    if (!Number.isInteger(page) || page < 1 || page > 10000) usage('--page must be an integer from 1 to 10000.');
+    const result = object(await this.auth.get(`/api/v3/globe_boats/${identifier(uuid)}/logbook?page=${page}`, 'globe_read'));
+    return { uuid, logbook: array(result.entries).map(logbookEntry), pagination: pick(result.pagination, ['current_page', 'per_page', 'total_pages', 'total_entries']) };
+  }
+  // One write that the server captures with the boat's readings at this moment; never retried.
+  async logEntry(uuid: string, comment?: string) {
+    if (comment !== undefined && comment.length > 1000) usage('--comment must be at most 1000 characters.');
+    const result = object(await this.auth.write('POST', `/api/v3/globe_boats/${identifier(uuid)}/logbook`, comment === undefined ? {} : { comment }, 'globe_write')
+      .catch(error => {
+        if (error instanceof CliError && error.limit !== undefined) error.message = `Logbook entry limit reached (${error.limit} entries in the last 24 hours)`;
+        throw error;
+      }));
+    return { entry: logbookEntry(result.entry) };
+  }
+  async updateBoat(uuid: string, change: { heading?: number; name?: string; mainsail_hoist?: number; jib_hoist?: number; motor_on?: boolean; motor_throttle?: number;
+    destination?: { lat: number; lng: number } | null; steering_mode?: string }) {
     const path = `/api/v3/globe_boats/${identifier(uuid)}`;
     const accepted = boat((await request(`${this.environment.apiUrl}${path}`, { method: 'PATCH',
       headers: { Authorization: `Bearer ${await this.auth.accessToken()}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ boat: change }) })).boat);
     try {
       const verified = await this.showBoat(uuid);
-      const matches = Object.entries(change).every(([key, value]) => verified.boat[key] === value);
+      // A destination point is read back from a geography column, so compare it within floating-point precision.
+      const { destination } = change;
+      const matches = Object.entries(change).every(([key, value]) => key === 'destination' && destination
+        ? Math.abs(verified.boat.destination?.lat - destination.lat) < 1e-6 && Math.abs(verified.boat.destination?.lng - destination.lng) < 1e-6
+        : verified.boat[key] === value);
       return { ...verified, requested_change: change, update_accepted: true, verified: matches,
         ...(!matches ? { warning: 'The saved state differs from the request. Simulation or another controller may have adjusted it; anchored boats turn with the wind.' } : {}) };
     } catch {

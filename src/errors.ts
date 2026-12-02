@@ -9,7 +9,7 @@ export type RequestDiagnostics = {
 
 export class CliError extends Error {
   constructor(public code: string, message: string, public exitCode = 7, public retryAfterSeconds?: number, public oauthError?: string,
-    public diagnostics?: RequestDiagnostics) {
+    public diagnostics?: RequestDiagnostics, public limit?: number) {
     super(message);
   }
 }

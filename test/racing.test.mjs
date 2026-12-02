@@ -206,7 +206,7 @@ test('multiplayer schedule reads the shared server projection anonymously and pr
       requests.push({ url, authorization: options.headers.get('Authorization') });
       return new Response(JSON.stringify({ schedule: { schema_version: 1, as_of: '2026-03-28T19:00:00Z', source: 'https://api.marineverse.com/api/v3/racing/schedule',
         sessions: [{ session_key: 'weekly-intro', description: 'Intro session', time_label: 'Sunday 8PM', day_of_week: 0, hour: 20, minute: 0,
-          time_zone: zone, next_start: '2026-03-29T19:00:00Z', volunteers: [{ name: 'Fixture volunteer', uuid: 'public-profile' }] }], community_volunteers: [],
+          time_zone: zone, next_start: '2026-03-29T19:00:00Z', promoted: true, main_session: false, volunteers: [{ name: 'Fixture volunteer', uuid: 'public-profile' }] }], community_volunteers: [],
         links: { web: 'https://www.marineverse.com/marineverse-cup/multiplayer', live: 'https://www.marineverse.com/marineverse-cup/multiplayer/live', events: 'https://lu.ma/vr-sailing' } } }));
     };
     const result = await call('multiplayer', 'schedule', '--json');
@@ -215,6 +215,7 @@ test('multiplayer schedule reads the shared server projection anonymously and pr
     assert.equal(result.data.schedule.sessions[0].time_zone, 'Europe/London');
     assert.equal(result.data.schedule.sessions[0].hour, 20);
     assert.equal(result.data.schedule.sessions[0].next_start, '2026-03-29T19:00:00Z');
+    assert.deepEqual([result.data.schedule.sessions[0].promoted, result.data.schedule.sessions[0].main_session], [true, false]);
     assert.equal(result.data.schedule.as_of, '2026-03-28T19:00:00Z');
     assert.equal(result.data.schedule.source, 'https://api.marineverse.com/api/v3/racing/schedule');
     assert.equal(result.data.schedule.links.events, 'https://lu.ma/vr-sailing');
@@ -426,6 +427,60 @@ test('leg seconds use numeric endpoints, nullable names remain valid and per-rac
   assert.equal(attempts.data.pagination.current_page, 2);
   assert.deepEqual(calls.at(-1), { path: '/api/v3/racing/multiplayer/entries?mine=true&page=2&race=race-one', scope: 'sailing_cv' });
   assert.match((await call('drp', 'series', 'leaderboard', 'series-one', '--columns', 'points,name')).output, /POINTS\s+SAILOR[\s\S]*90\s+Fixture sailor/);
+});
+
+// Added by AI - Main use case: the Globe Hall of Fame and Corinthian Trophy are read anonymously in server order, without internal fields.
+test('globe hall of fame reads both rankings anonymously and prints them as tables', async () => {
+  const original = globalThis.fetch;
+  const { client, call } = setup();
+  client.auth.get = client.auth.credentials.read = assert.fail;
+  const requests = [];
+  const boat = (name, uuid) => ({ uuid, name, countryCode: 'NZ', id: 7 });
+  try {
+    globalThis.fetch = async (url, options) => {
+      requests.push({ url: String(url), authorization: options.headers.get('Authorization') });
+      return new Response(JSON.stringify({
+        hall_of_fame: [{ boat: boat('Fixture Winner', 'boat-one'), wins: 2, seconds: 1, thirds: 0, races: [{ publicKey: 'globe-one', name: 'Fixture Globe race', position: 1, id: 5 }] },
+          { boat: boat('Fixture Runner', 'boat-two'), wins: 0, seconds: 2, thirds: 1, races: [] }],
+        corinthian_trophy: [{ boat: boat('Fixture Finisher', 'boat-three'), racesFinished: 12 }] }));
+    };
+    const result = await call('globe', 'hall-of-fame', '--json');
+    assert.equal(result.code, 0, result.error);
+    assert.deepEqual(result.data.hall_of_fame.map(row => row.boat.name), ['Fixture Winner', 'Fixture Runner']);
+    assert.deepEqual(result.data.hall_of_fame[0], { boat: { uuid: 'boat-one', name: 'Fixture Winner', countryCode: 'NZ' }, wins: 2, seconds: 1, thirds: 0,
+      races: [{ publicKey: 'globe-one', name: 'Fixture Globe race', position: 1 }] });
+    assert.deepEqual(result.data.corinthian_trophy, [{ boat: { uuid: 'boat-three', name: 'Fixture Finisher', countryCode: 'NZ' }, racesFinished: 12 }]);
+    const output = (await call('globe', 'hall-of-fame')).output;
+    assert.match(output, /Hall of Fame[\s\S]*BOAT\s+BOAT UUID\s+COUNTRY\s+1ST\s+2ND\s+3RD\nFixture Winner\s+boat-one\s+NZ\s+2\s+1\s+0/);
+    assert.match(output, /Corinthian Trophy[\s\S]*FINISHED\nFixture Finisher\s+boat-three\s+NZ\s+12/);
+    assert.ok(requests.every(request => request.url === 'https://api.example.test/api/v3/racing/globe/hall-of-fame' && request.authorization === null));
+  } finally { globalThis.fetch = original; }
+});
+
+// Added by AI - Main use case: Globe race boats keep their destination and steering, multiplayer handicaps keep their allowance, and weekday series types are accepted.
+test('racing keeps Globe boat destinations, handicap allowances and weekday series types', async () => {
+  const { client, call } = setup();
+  const calls = [];
+  client.auth.credentials.read = async () => ({ scopes: ['sailing_cv'] });
+  client.auth.get = async path => {
+    calls.push(path);
+    if (path.includes('/series')) return { series: [{ public_key: 'series-one', name: 'Fixture Wednesday series', series_type: 'wednesday' }], pagination: { current_page: 1 } };
+    return { race: { ...race, handicap: true, entries: [{ ...entry, handicap_allowance: 1.05,
+      boat: { uuid: 'boat-one', steering_mode: 'destination', destination: { lat: 50.1, lng: -5, name: 'Celtic Sea', remaining_nm: 12.3, route: 'encoded-route' } } }] } };
+  };
+  const detail = (await call('globe', 'races', 'show', 'race-one', '--json')).data.race;
+  assert.equal(detail.handicap, true);
+  assert.equal(detail.entries[0].handicap_allowance, 1.05);
+  assert.deepEqual(detail.entries[0].boat, { uuid: 'boat-one', steering_mode: 'destination', destination: { lat: 50.1, lng: -5, name: 'Celtic Sea', remaining_nm: 12.3 } });
+  for (const type of ['wednesday', 'prime_days_yearly']) {
+    const series = await call('drp', 'series', 'list', '--type', type, '--json');
+    assert.equal(series.code, 0, series.error);
+    assert.equal(series.data.series[0].series_type, 'wednesday');
+    assert.equal(calls.at(-1), `/api/v3/racing/drp/series?type=${type}`);
+  }
+  const before = calls.length;
+  assert.equal((await call('drp', 'series', 'list', '--type', 'daily')).code, 2);
+  assert.equal(calls.length, before);
 });
 
 test('activity validation names the supplied flag and participation accepts server day boundaries', async () => {

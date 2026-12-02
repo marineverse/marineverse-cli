@@ -14,7 +14,9 @@ const boatColumns: [string, (row: any) => unknown][] = [['BOAT UUID', b => b.uui
   ['COG (°)', b => rounded(b.course_over_ground)], ['SOG (kn)', b => rounded(b.speed_over_ground_in_kts)],
   ['TWA (°)', b => rounded(b.twa)], ['AWA (°)', b => rounded(b.awa)],
   ['TWS (kn)', b => rounded(b.tws)], ['AWS (kn)', b => rounded(b.aws)],
-  ['READINGS SOURCE', b => b.readings_source], ['SAMPLED (UTC)', b => b.readings_sampled_at]];
+  ['READINGS SOURCE', b => b.readings_source], ['SAMPLED (UTC)', b => b.readings_sampled_at],
+  ['STEERING', b => b.steering_mode], ['DESTINATION', b => b.destination?.name], ['DEST LATITUDE (°)', b => coordinate(b.destination?.lat)],
+  ['DEST LONGITUDE (°)', b => coordinate(b.destination?.lng)], ['TO GO (nm)', b => rounded(b.destination?.remaining_nm)]];
 const leaderboardColumns: [string, (row: any) => unknown][] = [['POS', e => e.position], ['BOAT UUID', e => e.boat.uuid], ['BOAT', e => e.boat.name], ['LATITUDE (°)', e => coordinate(e.boat.latitude)], ['LONGITUDE (°)', e => coordinate(e.boat.longitude)], ['STATE', e => e.state], ['DISTANCE (nm)', e => rounded(e.distanceToDestination)], ['RACE TIME (s)', e => rounded(e.raceTimeSeconds)], ['PENALTY (s)', e => e.penaltySeconds]];
 const historyColumns: Record<'logs' | 'port-calls' | 'passages', [string, (row: any) => unknown][]> = {
   logs: [['TIME (UTC)', l => l.timestamp], ['LATITUDE (°)', l => coordinate(l.latitude)], ['LONGITUDE (°)', l => coordinate(l.longitude)], ['HEADING (°)', l => rounded(l.heading)],
@@ -24,11 +26,14 @@ const historyColumns: Record<'logs' | 'port-calls' | 'passages', [string, (row: 
   passages: [['PASSAGE UUID', p => p.uuid], ['FROM', p => p.startPort?.name], ['TO', p => p.endPort?.name], ['DEPARTED (UTC)', p => p.departedAt],
     ['ARRIVED (UTC)', p => p.arrivedAt], ['DISTANCE (nm)', p => rounded(p.rhumbDistanceNm)], ['DURATION (h)', p => typeof p.durationSeconds === 'number' ? rounded(p.durationSeconds / 3600) : null]],
 };
+const logbookColumns: [string, (row: any) => unknown][] = [['TIME (UTC)', e => e.recorded_at], ['AUTHOR', e => e.author?.name], ['SOURCE', e => e.source],
+  ['LATITUDE (°)', e => coordinate(e.readings.lat)], ['LONGITUDE (°)', e => coordinate(e.readings.lng)], ['HEADING (°)', e => rounded(e.readings.heading_true)],
+  ['SOG (kn)', e => rounded(e.readings.speed_over_ground_in_kts)], ['WIND (kn)', e => rounded(e.readings.true_wind_speed_kts)], ['COMMENT', e => e.comment]];
 const tutorialColumns:[string, (row: any) => unknown][] = [['TUTORIAL', r => r.name], ['STATUS', r => r.status], ['STARTED (UTC)', r => r.started_at], ['FINISHED (UTC)', r => r.finished_at]];
 const distanceColumns: [string, (row: any) => unknown][] = [['BOAT TYPE', r => r.boat_type], ['DISTANCE (nm)', r => rounded(r.total_distance_nm)], ['TIME (min)', r => rounded(r.total_time_minutes)]];
 export const columnNames = {
   ...racingColumnNames,
-  boats: ['uuid', 'name', 'latitude', 'longitude', 'heading', 'speed', 'location', 'main', 'jib', 'anchored', 'wind', 'wind-dir', 'current', 'wave', 'update-age', 'in-port', 'owner', 'rode', 'depth', 'motor', 'throttle', 'battery', 'cog', 'sog', 'twa', 'awa', 'tws', 'aws', 'readings-source', 'readings-time'],
+  boats: ['uuid', 'name', 'latitude', 'longitude', 'heading', 'speed', 'location', 'main', 'jib', 'anchored', 'wind', 'wind-dir', 'current', 'wave', 'update-age', 'in-port', 'owner', 'rode', 'depth', 'motor', 'throttle', 'battery', 'cog', 'sog', 'twa', 'awa', 'tws', 'aws', 'readings-source', 'readings-time', 'steering', 'destination', 'destination-latitude', 'destination-longitude', 'destination-remaining'],
   races: ['key', 'name', 'state', 'start'],
   leaderboard: ['position', 'uuid', 'name', 'latitude', 'longitude', 'state', 'distance', 'race-time', 'penalty'],
   tutorials: ['name', 'status', 'started', 'finished'],
@@ -127,6 +132,8 @@ export function human(data: any, columns?: string[]): string {
       data.next_cursor ? `More records: add --cursor ${safe(data.next_cursor)}` : ''].filter(Boolean);
     return [table(data.items, historyColumns[data.type as keyof typeof historyColumns]), ...notes].join('\n');
   }
+  if (data.logbook) return `${table(data.logbook, logbookColumns)}\n${pagination(data.pagination)}`;
+  if (data.entry?.recorded_at) return table([data.entry], logbookColumns);
   if (typeof data.boat?.is_followed === 'boolean') return `${data.boat.is_followed ? 'Following' : 'Stopped following'} ${safe(data.boat.name)} (${safe(data.boat.uuid)}).`;
   if (data.boat) return `${table([{ ...data.boat, weather_now: data.weather_now }], selected('boats', boatColumns, columns))}${data.warning ? `\n${safe(data.warning)}` : ''}${data.verified === true ? '\nUpdate verified.' : ''}`;
   return Object.entries(data).map(([key, value]) => `${key}: ${safe(typeof value === 'object' ? JSON.stringify(value) : value)}`).join('\n');

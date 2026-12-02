@@ -30,8 +30,10 @@ const feedbackPost = { uuid: 'post-uuid', slug: 'better-docking', board_slug: 's
   comments: [{ uuid: 'comment-uuid', content: 'Great idea!', author: { name: 'A commenter', id: 66 }, vote_count: 1, replies: [
     { uuid: 'reply-uuid', content: 'Thanks.', author: { name: 'A reply author' }, vote_count: 0 }] }] };
 const followedBoat = { uuid: 'followed-key', name: 'Sea Breeze', latitude: -36.84, longitude: 174.76, heading: 45, location_name: 'Hauraki Gulf', last_speed_kts: 6.5,
-  time_since_last_update_seconds: 600, is_anchored: false, owner: { name: 'Skipper Sam', country_code: 'NZ', id: 77 }, approved: true,
+  time_since_last_update_seconds: 600, is_anchored: false, country_code: 'NZ', owner: { name: 'Skipper Sam', country_code: 'NZ', id: 77 }, approved: true,
   profile_url: 'https://www.marineverse.com/globe/boats-profiles/followed-key', id: 998 };
+const logEntry = { id: 'log-uuid', recorded_at: '2026-12-01T10:00:00Z', author: { name: 'Test Sailor', profile_uuid: 'profile-uuid', email: 'private@example.test' },
+  source: 'api', comment: 'Passed the Lizard', readings: { lat: 50.1, lng: -5, heading_true: 215, speed_over_ground_in_kts: 6.24, true_wind_speed_kts: 14.31, beaufort_force: 4, mainsail: 'full' }, globe_boat_id: 999 };
 
 before(async () => {
   for (const key of Object.keys(inheritedEnvironment)) delete process.env[key];
@@ -103,6 +105,11 @@ before(async () => {
     if (req.url === '/api/v3/globe_boats/followed') return send(200, { boats: [followedBoat] });
     if (req.url === '/api/v3/globe_boats/private-boat/follow') return send(422, { error: 'This owner’s boats are private. Use the owner’s invite link on the website to follow it.' });
     if (req.url === '/api/v3/globe_boats/boat-key/follow') return send(200, { boat: { uuid: 'boat-key', name: 'Boat', is_followed: req.method === 'POST', id: 999 } });
+    if (req.url.startsWith('/api/v3/globe_boats/boat-key/logbook')) {
+      if (req.method === 'GET') return send(200, { entries: [logEntry], pagination: { current_page: 1, per_page: 100, total_pages: 1, total_entries: 1 } });
+      if (boatSnapshot.logbookLimit) return send(429, { error: 'Logbook entry limit reached for the last 24 hours', limit: 24 });
+      return send(201, { entry: { ...logEntry, comment: JSON.parse(body).comment ?? null } });
+    }
     if (req.url === '/api/v3/globe_boats/boat-key/anchor') {
       const rode_m = JSON.parse(body).rode_m;
       if (rode_m === 0) currentBoat.anchor = null;
@@ -897,6 +904,46 @@ test('motor commands update the motor through the boat update', async () => {
   const legacy = await cli('globe', 'boats', 'show', 'boat-key', '--columns', 'name,engine');
   assert.match(legacy.stdout, /MOTOR/);
 });
+// Added by AI - Main use case: steering and destination commands go through the boat update, read back and show the destination.
+test('steering and destination commands update the boat and show the saved destination', async () => {
+  await signedIn();
+  for (const [args, expected] of [
+    [['set-destination', 'boat-key', '--latitude', '50.1', '--longitude', '-5'], { destination: { lat: 50.1, lng: -5 } }],
+    [['set-steering', 'boat-key', '--mode', 'destination'], { steering_mode: 'destination' }],
+    [['set-steering', 'boat-key', '--mode', 'wind'], { steering_mode: 'wind' }],
+    [['clear-destination', 'boat-key'], { destination: null }],
+  ]) {
+    requests = [];
+    const result = await cli('globe', 'boats', ...args, '--json');
+    assert.equal(result.code, 0, result.stdout);
+    assert.deepEqual(requests.map(r => [r.method, r.path]), [['PATCH', '/api/v3/globe_boats/boat-key'], ['GET', '/api/v3/globe_boats/boat-key']]);
+    assert.deepEqual(JSON.parse(requests[0].body), { boat: expected });
+    assert.equal(result.json().data.verified, true);
+  }
+  Object.assign(currentBoat, { steering_mode: 'destination', destination: { lat: 50.1, lng: -5, name: 'Celtic Sea', remaining_nm: 12.34, route: 'encoded-route' } });
+  const shown = (await cli('globe', 'boats', 'show', 'boat-key', '--json')).json().data.boat;
+  assert.equal(shown.steering_mode, 'destination');
+  assert.deepEqual(shown.destination, { lat: 50.1, lng: -5, name: 'Celtic Sea', remaining_nm: 12.34 });
+  const table = await cli('globe', 'boats', 'show', 'boat-key', '--columns', 'name,steering,destination,destination-latitude,destination-longitude,destination-remaining');
+  assert.match(table.stdout, /STEERING\s+DESTINATION\s+DEST LATITUDE \(°\)\s+DEST LONGITUDE \(°\)\s+TO GO \(nm\)\nBoat\s+destination\s+Celtic Sea\s+50\.10000\s+-5\.00000\s+12\.3/);
+});
+// Added by AI - Edge case: invalid steering modes and destinations are refused before any request; refusals are not retried.
+test('invalid steering and destination changes fail before any request, and refusals are not retried', async () => {
+  await signedIn();
+  requests = [];
+  for (const args of [['set-steering', 'boat-key', '--mode', 'autopilot'], ['set-steering', 'boat-key'],
+    ['set-destination', 'boat-key', '--latitude', '91', '--longitude', '0'], ['set-destination', 'boat-key', '--latitude', '0', '--longitude', '181'],
+    ['set-destination', 'boat-key', '--latitude', 'junk', '--longitude', '0'], ['set-destination', 'boat-key', '--latitude', ' ', '--longitude', '0'],
+    ['set-destination', 'boat-key', '--latitude', '0']]) {
+    assert.equal((await cli('globe', 'boats', ...args, '--json')).code, 2, args.join(' '));
+  }
+  assert.equal(requests.length, 0);
+  failure = 403;
+  const refused = await cli('globe', 'boats', 'set-steering', 'boat-key', '--mode', 'destination', '--json');
+  assert.equal(refused.code, 4);
+  assert.equal(refused.json().error.code, 'FORBIDDEN');
+  assert.deepEqual(requests.map(r => r.method), ['PATCH']);
+});
 // Added by AI - Edge case: a server that only sends engine_* fields still shows the motor state.
 test('boat motor state falls back to engine fields', async () => {
   await signedIn();
@@ -932,6 +979,53 @@ test('invalid chain lengths fail before any request', async () => {
   for (const args of [['set-rode', 'boat-key', '--meters', '0'], ['set-rode', 'boat-key', '--meters', '61'], ['set-rode', 'boat-key', '--meters', 'junk'],
     ['set-rode', 'boat-key', '--meters', ' '], ['set-rode', 'boat-key'], ['drop-anchor', 'boat-key', '--rode', '0']]) {
     assert.equal((await cli('globe', 'boats', ...args, '--json')).code, 2, args.join(' '));
+  }
+  assert.equal(requests.length, 0);
+});
+// Added by AI - Main use case: the logbook is read page by page with full readings, and log adds one entry that is never retried.
+test('logbook reads pages with full readings, and log adds one entry without retrying', async () => {
+  await signedIn();
+  const listed = await cli('--json', 'globe', 'boats', 'logbook', 'boat-key', '--page', '2');
+  assert.equal(listed.code, 0, listed.stdout);
+  assert.deepEqual(requests.map(r => [r.method, r.path, r.authorization]), [['GET', '/api/v3/globe_boats/boat-key/logbook?page=2', 'Bearer access-0']]);
+  const { globe_boat_id, author, ...fields } = logEntry;
+  assert.deepEqual(listed.json().data.logbook, [{ ...fields, author: { name: 'Test Sailor', profile_uuid: 'profile-uuid' } }]);
+  assert.deepEqual(listed.json().data.pagination, { current_page: 1, per_page: 100, total_pages: 1, total_entries: 1 });
+  assert.doesNotMatch(listed.stdout, /private@example|globe_boat_id/);
+  assert.match((await cli('globe', 'boats', 'logbook', 'boat-key')).stdout,
+    /TIME \(UTC\)\s+AUTHOR\s+SOURCE\s+LATITUDE \(°\)\s+LONGITUDE \(°\)\s+HEADING \(°\)\s+SOG \(kn\)\s+WIND \(kn\)\s+COMMENT\n2026-12-01T10:00:00Z\s+Test Sailor\s+api\s+50\.10000\s+-5\.00000\s+215\s+6\.2\s+14\.3\s+Passed the Lizard\nPage 1 of 1 · 1 results\n$/);
+  for (const [args, body] of [[['--comment', 'Rounded the Lizard'], { comment: 'Rounded the Lizard' }], [[], {}]]) {
+    requests = [];
+    const logged = await cli('--json', 'globe', 'boats', 'log', 'boat-key', ...args);
+    assert.equal(logged.code, 0, logged.stdout);
+    assert.deepEqual(requests.map(r => [r.method, r.path, r.authorization]), [['POST', '/api/v3/globe_boats/boat-key/logbook', 'Bearer access-0']]);
+    assert.deepEqual(JSON.parse(requests[0].body), body);
+    assert.equal(logged.json().data.entry.comment, body.comment ?? null);
+  }
+  assert.match((await cli('globe', 'boats', 'log', 'boat-key', '--comment', 'Rounded the Lizard')).stdout, /COMMENT\n2026-12-01T10:00:00Z.*Rounded the Lizard\n$/);
+  boatSnapshot = { logbookLimit: true };
+  requests = [];
+  const limited = await cli('--json', 'globe', 'boats', 'log', 'boat-key');
+  assert.equal(limited.code, 7);
+  assert.equal(limited.json().error.code, 'RATE_LIMITED');
+  assert.equal(limited.json().error.message, 'Logbook entry limit reached (24 entries in the last 24 hours)');
+  assert.equal(limited.json().error.limit, 24);
+  assert.equal(requests.length, 1);
+  assert.match((await cli('globe', 'boats', 'log', 'boat-key')).stderr, /^RATE_LIMITED: Logbook entry limit reached \(24 entries in the last 24 hours\)/);
+});
+// Added by AI - Edge case: invalid pages and comments fail before any request, and old sessions are asked to log in again.
+test('invalid logbook pages and comments fail before any request, and logbook commands need boat permissions', async () => {
+  await signedIn();
+  requests = [];
+  for (const args of [['logbook', 'boat-key', '--page', '0'], ['logbook', 'boat-key', '--page', 'two'], ['log', 'boat-key', '--comment', 'x'.repeat(1001)], ['log', '../boat']]) {
+    assert.equal((await cli('globe', 'boats', ...args, '--json')).code, 2, args.join(' '));
+  }
+  assert.equal(requests.length, 0);
+  await signedIn(false, ['public']);
+  for (const args of [['logbook', 'boat-key'], ['log', 'boat-key']]) {
+    const result = await cli('--json', 'globe', 'boats', ...args);
+    assert.equal(result.code, 3);
+    assert.match(result.json().error.message, /marineverse login again/);
   }
   assert.equal(requests.length, 0);
 });

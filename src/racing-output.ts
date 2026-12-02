@@ -42,6 +42,7 @@ function racingData(data: any): boolean {
     ['league', 'race', 'entry', 'series', 'tournament'].some(key => publicResource(data[key])) ||
     resources(data.comparison?.entries) ||
     (Array.isArray(data.schedule?.sessions) && typeof data.schedule?.source === 'string') ||
+    (Array.isArray(data.hall_of_fame) && Array.isArray(data.corinthian_trophy)) ||
     (data.dashboard && (data.dashboard.today || data.dashboard.participation || data.dashboard.multiplayer)) ||
     (data.public_key && data.links)
   ));
@@ -92,6 +93,10 @@ export function racingHuman(data: any, columns?: string[]): string | undefined {
   }
   if (Array.isArray(data.entries) && data.pagination) return table(data.entries, selected('racing-results', resultColumns)) + pagination(data.pagination);
   if (data.schedule) return `${table(data.schedule.sessions, [['SESSION', row => row.description], ['WEEKLY TIME', row => row.time_label ?? `${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][row.day_of_week]} ${String(row.hour).padStart(2, '0')}:${String(row.minute).padStart(2, '0')}`], ['TIME ZONE', row => row.time_zone], ['NEXT START (UTC)', row => row.next_start], ['VOLUNTEERS', row => row.volunteers.map((person: any) => person.name).join(', ')]])}\n\n${lines(data.schedule.links)}\nSource: ${safe(data.schedule.source)}`;
+  if (data.hall_of_fame) {
+    const boat: Column[] = [['BOAT', row => row.boat?.name], ['BOAT UUID', row => row.boat?.uuid], ['COUNTRY', row => row.boat?.countryCode]];
+    return `Hall of Fame · podium finishes\n${table(data.hall_of_fame, [...boat, ['1ST', row => row.wins], ['2ND', row => row.seconds], ['3RD', row => row.thirds]])}\n\nCorinthian Trophy · races sailed to the finish\n${table(data.corinthian_trophy, [...boat, ['FINISHED', row => row.racesFinished]])}`;
+  }
   if (Array.isArray(data.races)) return table(data.races, selected('racing-races', raceColumns)) + pagination(data.pagination);
   if (data.leagues) return table(data.leagues, selected('racing-leagues', [['LEAGUE KEY', row => row.public_key], ['NAME', row => row.name], ['DESCRIPTION', row => row.description], ['BOAT', row => row.boat_model], ['SAILING PASS', row => row.requires_sailing_pass]]));
   if (data.league) return `${title(data.league)}\n${lines(data.league)}`;

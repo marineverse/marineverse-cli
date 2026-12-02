@@ -128,7 +128,10 @@ marineverse racing drp entries legs ENTRY_KEY
 marineverse racing drp entries compare ENTRY_KEY OTHER_ENTRY_KEY --json
 marineverse racing drp series show SERIES_KEY --json
 marineverse racing drp series leaderboard SERIES_KEY
+marineverse racing globe hall-of-fame
 ```
+
+`globe hall-of-fame` prints two top-10 Globe race rankings: the Hall of Fame (podium finishes, ranked by wins, then second places, then third places) and the Corinthian Trophy (races sailed to the finish). JSON also lists each Hall of Fame boat's podium races with their public keys.
 
 Multiplayer supports the same race and entry commands. Entry `stats` and `maneuvers` read individual performance sections. Comparisons return the two entries, their real stat differences, race legs and a visual comparison link. Race details return existing AI summaries when visible; comparisons do not return stored AI reports. Reading results never generates a summary. Preserve server ranking order, points, handicaps and penalties. Race times and numeric leg start/end timestamps are seconds, speeds knots and recorded leg distances meters; JSON preserves precision and missing values. Human leg duration uses numeric end minus start, or explicit `duration_seconds`, labelled `s`. Raw `duration` is shown as recorded with units unspecified and stays unchanged in JSON.
 
@@ -157,7 +160,7 @@ marineverse racing tournaments list --mine
 
 `ratings show` reads your own rating by default; `--profile PROFILE_KEY` reads a public sailor. DRP defaults to the global rating, with `--league` for league ratings. The result labels the requested date and the actual rating snapshot date; an older snapshot is not today's result. `ratings explain` shows the calculator's per-race contributions and whether they reconcile with the saved points change. Multiplayer returns the stored boat rating; historical changes remain unavailable when the source has no history.
 
-`activity` returns your calendar's daily counts and streak totals in your account's time zone, including zero-activity dates in JSON. `entries list --mine` returns individual attempts with optional `--since` and `--page`. Series lists support `--type weekly|monthly|seasonal` and `--status current|past|upcoming`, based on series start/end dates. Tournament details include participants, registration state and scheduled matches.
+`activity` returns your calendar's daily counts and streak totals in your account's time zone, including zero-activity dates in JSON. `entries list --mine` returns individual attempts with optional `--since` and `--page`. Series lists support `--type weekly|monthly|seasonal|wednesday|saturday|sunday|saturday_yearly|monday_yearly|prime_days_yearly` and `--status current|past|upcoming`, based on series start/end dates. Weekday series score only races opened on that UTC day; `prime_days_yearly` scores prime-numbered days of the year. Tournament details include participants, registration state and scheduled matches.
 
 `racing today` combines your day's attempts with available DRP practice, upcoming community sessions and Globe opportunities. `racing yesterday` reports yesterday's actual calendar activity. Dates use your account time zone; current owned/crewed Globe participation is labelled separately and does not prove a boat was yours yesterday. An unavailable community schedule is reported as unavailable.
 
@@ -370,6 +373,16 @@ marineverse globe boats history BOAT_UUID --type passages --cursor NEXT_CURSOR
 
 `--limit` is 1–200 (default 50). `--since` keeps records at or after an ISO 8601 time. When more records exist, the result has `next_cursor` (and the table prints the `--cursor` to use); pass it with the same `--type` to read the next page without repeats or gaps. An empty history is an empty `items` list; if the log store is unavailable, the command fails with a server error instead of returning an empty list. Recorded values are never filled in from the boat's current state.
 
+Keep a logbook for your boat:
+
+```sh
+marineverse globe boats log BOAT_UUID --comment "Passed the Lizard"
+marineverse globe boats logbook BOAT_UUID
+marineverse globe boats logbook BOAT_UUID --page 2 --json
+```
+
+`log` adds an entry with the boat's readings at this moment, with an optional comment of up to 1000 characters; the owner, skippers and admin crew can add entries. Each boat takes up to 24 entries in any 24 hours, or 100 when the owner has a Pro membership; past that the command fails with `RATE_LIMITED`. Entries can be corrected only on the website. `logbook` lists entries newest first, 100 per page, for the owner and crew. The table shows time, author, source, position, heading, speed over ground, wind and comment; JSON keeps each entry's full `readings` (navigation, wind and current, weather, sails, motor, battery, anchor, steering and destination).
+
 `boats list --mine` includes `time_since_last_update_seconds` for every boat. It fetches weather only when you select a weather column (`wind`, `wind-dir`, `current`, or `wave`); each boat then gets `weather_now`, and the result includes `weather_units`, all from one bounded request. This also applies with `--json`, although `--columns` still does not filter JSON fields.
 
 Open resources in your default browser using the selected environment's website URL (`http://localhost:3005` for local, `https://www.marineverse.com` for production by default):
@@ -408,9 +421,9 @@ For device login, open the printed URL on any device, sign in, check that the co
 
 `--no-browser` prevents opening a browser; it does not select the login method. Scripts and `--json` never prompt, so pass `--device-auth` for remote login. The CLI never asks for your MarineVerse password.
 
-Heading, sail, motor and anchor changes require owner, skipper, or admin crew access. Rename requires the owner and a Sailing Pass, and uses the existing rename notification behavior. Updates are read back: `update_accepted` reports acceptance and `verified` reports whether the requested state was observed. An anchored boat can turn with the wind after accepting a heading; another controller can also change state. A readback is not proof of execution by a running game client.
+Heading, sail, motor, anchor, steering and destination changes require owner, skipper, or admin crew access. Rename requires the owner and a Sailing Pass, and uses the existing rename notification behavior. Updates are read back: `update_accepted` reports acceptance and `verified` reports whether the requested state was observed. An anchored boat can turn with the wind after accepting a heading; another controller can also change state. A readback is not proof of execution by a running game client.
 
-`boats list --followed` lists the active boats you follow, newest activity first (up to 100). JSON includes each boat's `owner`, `approved`, and `profile_url`; add `--columns name,owner,latitude,longitude,update-age` to show the owner in the table. `boats list` takes exactly one of `--mine` or `--followed`. `follow` and `unfollow` take a boat UUID from command output, such as a leaderboard. Only public boats can be followed from the CLI; to follow a private owner's boat, use the owner's invite link on the website. You cannot follow your own boats.
+`boats list --followed` lists the active boats you follow, newest activity first (up to 100). JSON includes each boat's `owner`, `country_code`, `approved`, and `profile_url`; add `--columns name,owner,latitude,longitude,update-age` to show the owner in the table. `boats list` takes exactly one of `--mine` or `--followed`. `follow` and `unfollow` take a boat UUID from command output, such as a leaderboard. Only public boats can be followed from the CLI; to follow a private owner's boat, use the owner's invite link on the website. You cannot follow your own boats.
 
 ### Sails, motor and anchoring
 
@@ -432,6 +445,20 @@ Sail levels range from `0` (fully lowered) to `1` (fully raised). `set-sails` ch
 `drop-anchor` drops the anchor where the boat is and lets out 5 m of chain unless you pass `--rode` (1–60 m). Anchoring works near the shore; the server refuses positions that are too far from shore, on land, or on a reef. `set-rode` lets chain out or takes it in: the boat can swing around the anchor as far as the chain beyond the water depth allows, and taking chain in pulls it toward the anchor. `retrieve-anchor` lifts it. Boat JSON includes `anchor` (`latitude`, `longitude`, `rode_m`, `depth_m`) or `null`. Depth is simulated, not navigation-grade bathymetry.
 
 The boat has an electric motor. Throttle ranges from `-1` (full astern) to `1` (full ahead); `start-motor` keeps the current throttle unless you pass `--throttle`. The motor runs on the battery, which charges from the sun, from the propeller while sailing and from shore power in port. It cannot start with an empty battery (`battery_empty`) and stops when the battery runs out. Boat JSON includes `motor_on`, `motor_throttle`, `battery_energy_wh` and `battery_capacity_wh`. `start-engine` and `stop-engine` remain as aliases.
+
+### Steering and destination
+
+```sh
+marineverse globe boats set-destination BOAT_UUID --latitude -33.85 --longitude 151.2
+marineverse globe boats set-steering BOAT_UUID --mode destination
+marineverse globe boats set-steering BOAT_UUID --mode wind
+marineverse globe boats clear-destination BOAT_UUID
+marineverse globe boats show BOAT_UUID --columns name,heading,steering,destination,destination-latitude,destination-longitude,destination-remaining
+```
+
+The steering mode sets how the boat steers while nobody sails it live: `compass` (the default) holds the heading, `wind` keeps the apparent wind angle the boat had when it went offline, and `destination` follows the sea route to the destination. Destination steering needs the owner's Pro membership and a destination. It does not tack: while the course is within 40° of the true wind and the motor is off, the boat waits. Within 0.5 nm of the destination it switches to compass, and also anchors if nobody has sent a command for 30 minutes. After any change, wind and destination steering hold the heading for 2 minutes before steering again.
+
+A destination is any point in signed decimal degrees; it stays until you clear it, and clearing it switches destination steering back to compass. Destinations are public, like the boat's position. Boat JSON includes `steering_mode` and `destination` (`lat`, `lng`, `name`, and `remaining_nm` along the sea route, null without a route) or `null`.
 
 `marineverse login` is also available as a shortcut for `marineverse auth login`, with the same options.
 

@@ -1,6 +1,6 @@
 import { Command, Option } from 'commander';
 import type { MarineVerseClient } from './client.js';
-import { racingViews, type RacingMode } from './racing.js';
+import { racingViews, seriesTypes, type RacingMode } from './racing.js';
 import type { TableKind } from './output.js';
 
 interface CommandHelpers {
@@ -56,6 +56,8 @@ export function registerRacingCommands(program: Command, { invoke, showUrl, tabl
     const group = racing.command(mode).description(mode === 'drp' ? 'Daily Race Practice' : `${mode === 'globe' ? 'Globe' : 'Multiplayer'} races`); groups.push(group);
     if (mode === 'multiplayer') group.command('schedule').description('Read regular sailing sessions and their IANA time zones')
       .action((_opts, command) => action(command, client => client.racing.schedule()));
+    if (mode === 'globe') group.command('hall-of-fame').description('Read the Hall of Fame (podium finishes) and Corinthian Trophy (races finished), top 10 each')
+      .action((_opts, command) => action(command, client => client.racing.hallOfFame()));
     const races = group.command('races').description('Recent races, your races and race results'); groups.push(races);
     const list = tableCommand(page(races.command('list').option('--mine', 'List your recent races (login required)')), 'racing-races');
     if (mode === 'drp') list.option('--league <league-key>', 'Filter by league');
@@ -128,7 +130,7 @@ export function registerRacingCommands(program: Command, { invoke, showUrl, tabl
     if (mode === 'drp') {
       const series = group.command('series').description('Daily Race Practice weekly, monthly and season series'); groups.push(series);
       tableCommand(page(series.command('list').option('--league <league-key>', 'Filter by league')), 'racing-series')
-        .addOption(new Option('--type <type>', 'Series period').choices(['weekly', 'monthly', 'seasonal']))
+        .addOption(new Option('--type <type>', 'Series period').choices(seriesTypes))
         .addOption(new Option('--status <status>', 'Series dates relative to today').choices(['current', 'past', 'upcoming']))
         .action((opts, command) => action(command, client => client.racing.series(filters(opts))));
       for (const operation of ['show', 'leaderboard']) tableCommand(series.command(`${operation} <series-key>`), 'racing-series-results')

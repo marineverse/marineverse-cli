@@ -107,7 +107,9 @@ export async function request(url: string, options: RequestInit = {}, timeoutMs 
         const detail = Array.isArray(body?.errors) ? body.errors.join('; ') : body?.error_description || body?.error;
         const message = typeof detail === 'string' ? detail : `API returned HTTP ${response.status}.`;
         throw new CliError(code, `${message}${retryAfter !== undefined ? ` Retry after ${retryAfter} seconds.` : ''}`, exit, retryAfter,
-          typeof body?.error === 'string' ? body.error : undefined, diagnostics(`HTTP_${response.status}`));
+          typeof body?.error === 'string' ? body.error : undefined, diagnostics(`HTTP_${response.status}`),
+          // The logbook's 429 names its daily entry limit.
+          response.status === 429 && typeof body?.limit === 'number' ? body.limit : undefined);
       }
       return body;
     } catch (error) {

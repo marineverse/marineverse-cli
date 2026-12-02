@@ -6,6 +6,8 @@ import { request } from './http.js';
 export type RacingMode = 'multiplayer' | 'drp' | 'globe';
 export interface RacingFilters { mine?: boolean; league?: string; boat?: string; page?: number; type?: string; status?: string; profile?: string; country?: string; region?: string; subregion?: string; state?: string; city?: string; date?: string; days?: number }
 export const racingViews = ['web', 'map_2d', 'map_3d', 'chart'] as const;
+// Weekday series score only races opened on that UTC day; prime_days_yearly scores prime-numbered days of the year.
+export const seriesTypes = ['weekly', 'monthly', 'seasonal', 'wednesday', 'saturday', 'sunday', 'saturday_yearly', 'monday_yearly', 'prime_days_yearly'];
 
 function object(value: any): Record<string, any> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new CliError('INVALID_RESPONSE', 'Expected racing data from MarineVerse.');
@@ -23,7 +25,7 @@ export function racingKey(key: string): string {
 const fields = new Set([
   'public_key', 'race_public_key', 'entry_public_key', 'league_public_key', 'entry_public_keys', 'name', 'description', 'boat_model', 'simulation_mode', 'requires_sailing_pass', 'parent', 'child_leagues',
   'created_at', 'finished', 'state', 'entries_count', 'start_time', 'end_time', 'reveal_time', 'results_available', 'analytics_available', 'entries', 'other_entries', 'current_user_entry', 'just_better_entry', 'entries_pagination',
-  'race_time_seconds', 'time_without_handicap_seconds', 'penalty_seconds', 'handicap', 'in_progress', 'dnf', 'position', 'country_code', 'profile_uuid', 'profile_image_url', 'sail_number', 'is_mine',
+  'race_time_seconds', 'time_without_handicap_seconds', 'penalty_seconds', 'handicap', 'handicap_allowance', 'in_progress', 'dnf', 'position', 'country_code', 'profile_uuid', 'profile_image_url', 'sail_number', 'is_mine',
   'points', 'points_change', 'rating', 'wins', 'streak', 'races_count', 'unique_races_count', 'total_points_formula', 'stats', 'legs', 'maneuvers', 'ai_summary', 'links', 'web', 'map_2d', 'map_3d', 'chart',
   'start_speed', 'start_delay', 'max_speed', 'first_mark_time', 'first_mark_speed', 'finish_line_speed', 'num_tacks', 'num_gybes', 'avg_speed', 'avg_vmg', 'distance_traveled', 'duration_seconds', 'game_time',
   'metric', 'first', 'second', 'difference', 'duration_difference_seconds', 'start_date', 'end_date', 'threshold', 'races', 'series', 'league', 'pagination', 'current_page', 'per_page', 'total_pages', 'total_entries',
@@ -41,9 +43,10 @@ const fields = new Set([
   'time_zone', 'longest_streak', 'total_count', 'count_unit', 'activities', 'count', 'level', 'streak_message', 'time', 'explain', 'history_unavailable_reason',
   'wind_speed_kn', 'my_result', 'latest_race', 'navigation', 'unqualified_entries', 'unqualified_count', 'total_sailors', 'race_contributions', 'max_points',
   'revealed_races_only', 'threshold_basis', 'calculated_through', 'my_position', 'my_points', 'my_races_completed', 'my_qualified', 'my_races_needed', 'races_needed',
-  'published_at', 'is_anchored', 'kind', 'sequence', 'duration', 'rating_boat_model', 'availability_reasons', 'change_unavailable_reason',
+  'published_at', 'is_anchored', 'destination', 'lat', 'lng', 'remaining_nm', 'steering_mode', 'kind', 'sequence', 'duration', 'rating_boat_model', 'availability_reasons', 'change_unavailable_reason',
   'day', 'activity', 'drp', 'total_entries', 'truncated', 'opportunities', 'sessions', 'available', 'error', 'globe_participation', 'participation_basis',
-  'session_key', 'next_start', 'day_of_week', 'hour', 'minute', 'time_label', 'time_zone_label', 'next_session_label', 'volunteers', 'community_volunteers', 'as_of', 'source', 'live', 'events', 'schema_version',
+  'seconds', 'thirds', 'racesFinished', 'countryCode', 'publicKey',
+  'session_key', 'next_start', 'day_of_week', 'hour', 'minute', 'time_label', 'time_zone_label', 'next_session_label', 'promoted', 'main_session', 'volunteers', 'community_volunteers', 'as_of', 'source', 'live', 'events', 'schema_version',
 ]);
 function clean(value: any): any {
   if (Array.isArray(value)) return value.map(clean);
@@ -134,6 +137,11 @@ export class RacingClient {
     list(schedule.community_volunteers);
     return { schedule: clean(schedule) };
   }
+  // Globe Hall of Fame (podium finishes, medal-table order) and Corinthian Trophy (races sailed to the finish), top 10 each.
+  async hallOfFame() {
+    const result = await this.get('/globe/hall-of-fame');
+    return { hall_of_fame: list(result.hall_of_fame).map(row => clean(object(row))), corinthian_trophy: list(result.corinthian_trophy).map(row => clean(object(row))) };
+  }
   async leagues(mine = false) {
     const result = await this.get(`/leagues${query({ mine })}`, mine, true);
     return { leagues: list(result.leagues).map(resource) };
@@ -199,7 +207,7 @@ export class RacingClient {
     return { tournament: resource(result.tournament) };
   }
   async series(filters: RacingFilters = {}) {
-    if (filters.type !== undefined && !['weekly', 'monthly', 'seasonal'].includes(filters.type)) usage('Choose --type weekly, monthly or seasonal.');
+    if (filters.type !== undefined && !seriesTypes.includes(filters.type)) usage(`Choose --type from: ${seriesTypes.join(', ')}.`);
     if (filters.status !== undefined && !['current', 'past', 'upcoming'].includes(filters.status)) usage('Choose --status current, past or upcoming.');
     const result = await this.get(`/drp/series${query(filters)}`, false, true);
     return { series: list(result.series).map(resource), ...(result.pagination !== undefined ? { pagination: clean(object(result.pagination)) } : {}) };
