@@ -319,12 +319,15 @@ Public commands require no login, and never send stored credentials:
 node ./bin/marineverse.js --env local globe races list
 node ./bin/marineverse.js --env local globe races show RACE_PUBLIC_KEY
 node ./bin/marineverse.js --env local globe races leaderboard RACE_PUBLIC_KEY --json
+node ./bin/marineverse.js --env local globe races entry RACE_PUBLIC_KEY ENTRY_PUBLIC_KEY
 node ./bin/marineverse.js --env local globe boats profile BOAT_UUID
 ```
 
 Copy race keys and boat UUIDs from command output. The race list includes registration-open, active, and the latest ten finished races. `races show` and `races leaderboard` return 25 leaderboard entries per page, with race-wide positions and `entries_pagination`; add `--page 2` for the next page. Private boat profiles retain their normal access restrictions.
 
 `races show --json` also includes the race `origin`, `destination` (name and position), and `course` (the ordered waypoints, gates, and marks; `features` is empty for a direct race). Each leaderboard entry in `show` and `leaderboard` JSON includes `nextFeature` (id, kind, name, sequence) alongside `nextFeatureDistanceNm`; both are `null` when there is no next feature.
+
+Leaderboard entries carry their `publicKey`, and boat profile `races` items carry `entryPublicKey`. `races entry RACE_PUBLIC_KEY ENTRY_PUBLIC_KEY` reads one entry with its leaderboard fields, `passages` (the controls passed), `keyPoints` (where the boat was at the gun, its start and finish, each control and the daily checkpoints), `earlyStartAt` (when it started early and has not started again since, otherwise `null`) and `logbook` (the boat's system logbook entries during the race). The table shows the entry's details, then passages, key points and the logbook's times and comments; JSON keeps each logbook entry's `readings`.
 
 Boat profiles, lists, details, update results, and leaderboards include latitude/longitude columns by default in signed decimal degrees (five decimal places). JSON boat objects expose `latitude` and `longitude` at the API's full precision, including when the public API uses `p_lat`/`p_lng`. Missing coordinates display as `—` (`null` in JSON), never a guessed position.
 
@@ -337,7 +340,7 @@ node ./bin/marineverse.js globe races list --columns key,name,state
 node ./bin/marineverse.js globe races leaderboard RACE_PUBLIC_KEY --columns position,name,distance
 ```
 
-`globe boats show BOAT_UUID` returns the current state and weather in one request. Boat JSON includes `heading`, `awa`, `twa`, `aws`, `tws`, `course_over_ground`, `speed_over_ground_in_kts`, `true_wind_direction`, `current_direction`, `current_speed_in_kts`, `readings_sampled_at` and `readings_source`, plus `time_since_last_update_seconds` (how long since the simulation last updated the boat), `in_port`, and `crew_role`.
+`globe boats show BOAT_UUID` returns the current state and weather in one request. Boat JSON includes `heading`, `awa`, `twa`, `aws`, `tws`, `course_over_ground`, `speed_over_ground_in_kts`, `true_wind_direction`, `current_direction`, `current_speed_in_kts`, `readings_sampled_at` and `readings_source`, plus `time_since_last_update_seconds` (how long since the simulation last updated the boat), `in_port`, and `crew_role`. `last_speed_in_kts` (`last_speed_kts` on some responses) is speed through the water (STW), signed and negative astern; `speed_over_ground_in_kts` is speed over ground (SOG), including the current.
 
 `awa`/`twa` are apparent/true coming-from angles relative to the bow, positive starboard, with +180° astern; `aws`/`tws` are apparent/true wind speeds in knots. Bearings are true degrees; wind direction is coming-from and current direction is towards. `readings_source` distinguishes a saved native app sample (`native`) from an offline simulation estimate (`offline`); `readings_sampled_at` is its UTC sample time. Null values are unavailable. History logs (`--type logs`) carry the same signed `twa`/`awa` per entry. These are last-known samples, not a live telemetry stream.
 
@@ -367,7 +370,7 @@ marineverse globe boats history BOAT_UUID --type passages --limit 20
 marineverse globe boats history BOAT_UUID --type passages --cursor NEXT_CURSOR
 ```
 
-- `logs` (default): simulation tracking entries with UTC `timestamp`, `latitude`/`longitude`, `heading`, `last_speed_in_kts`, `sog`, `wind_speed`, `current_speed` (knots), `awa`, `offline`, and `event` for breaks such as a teleport. The server keeps only about the last day of logs; `oldest_available_at` shows the oldest retained entry. Earlier logs are no longer available.
+- `logs` (default): simulation tracking entries with UTC `timestamp`, `latitude`/`longitude`, `heading`, `last_speed_in_kts` (speed through the water, signed, negative astern), `sog` (speed over ground, including the current), `wind_speed`, `current_speed` (knots), `awa`, `offline`, and `event` for breaks such as a teleport. The server keeps only about the last day of logs; `oldest_available_at` shows the oldest retained entry. Earlier logs are no longer available.
 - `port-calls`: arrivals and departures (`port`, `event_type`, `event_timestamp`).
 - `passages`: completed port-to-port passages (start and end ports, `departedAt`, `arrivedAt`, `durationSeconds`, `rhumbDistanceNm`), ordered by when they were recorded on arrival.
 
@@ -421,7 +424,7 @@ For device login, open the printed URL on any device, sign in, check that the co
 
 `--no-browser` prevents opening a browser; it does not select the login method. Scripts and `--json` never prompt, so pass `--device-auth` for remote login. The CLI never asks for your MarineVerse password.
 
-Heading, sail, motor, anchor, steering and destination changes require owner, skipper, or admin crew access. Rename requires the owner and a Sailing Pass, and uses the existing rename notification behavior. Updates are read back: `update_accepted` reports acceptance and `verified` reports whether the requested state was observed. An anchored boat can turn with the wind after accepting a heading; another controller can also change state. A readback is not proof of execution by a running game client.
+Heading, sail, motor, anchor, steering and destination changes require owner, skipper, or admin crew access. Rename requires the owner and a Sailing Pass, and uses the existing rename notification behavior. Updates are read back: `update_accepted` reports acceptance and `verified` reports whether the requested state was observed. An anchored or drifting boat can turn with the wind after accepting a heading; another controller can also change state. A readback is not proof of execution by a running game client.
 
 `boats list --followed` lists the active boats you follow, newest activity first (up to 100). JSON includes each boat's `owner`, `country_code`, `approved`, and `profile_url`; add `--columns name,owner,latitude,longitude,update-age` to show the owner in the table. `boats list` takes exactly one of `--mine` or `--followed`. `follow` and `unfollow` take a boat UUID from command output, such as a leaderboard. Only public boats can be followed from the CLI; to follow a private owner's boat, use the owner's invite link on the website. You cannot follow your own boats.
 
@@ -437,10 +440,10 @@ marineverse globe boats retrieve-anchor BOAT_UUID
 marineverse globe boats start-motor BOAT_UUID --throttle 0.6
 marineverse globe boats set-throttle BOAT_UUID --level -0.3
 marineverse globe boats stop-motor BOAT_UUID
-marineverse globe boats show BOAT_UUID --columns name,latitude,longitude,main,jib,anchored,rode,depth,motor,throttle,battery
+marineverse globe boats show BOAT_UUID --columns name,latitude,longitude,main,jib,anchored,drifting,rode,depth,motor,throttle,battery
 ```
 
-Sail levels range from `0` (fully lowered) to `1` (fully raised). `set-sails` changes only the sails you specify. With both sails lowered the boat holds its position; `raise-sails` resumes sailing. Sail and motor commands send one update, then read back the result; `--json` includes the requested change and verification status.
+Sail levels range from `0` (fully lowered) to `1` (fully raised). `set-sails` changes only the sails you specify. With both sails lowered and the motor off, the boat drifts with the current, bow turning to the wind; drop the anchor to hold position. `raise-sails` resumes sailing. Boat JSON includes `is_anchored`, true only while the anchor is down, and `is_drifting`, true when no anchor is down, both sails are lowered and the motor is off. Sail and motor commands send one update, then read back the result; `--json` includes the requested change and verification status.
 
 `drop-anchor` drops the anchor where the boat is and lets out 5 m of chain unless you pass `--rode` (1–60 m). Anchoring works near the shore; the server refuses positions that are too far from shore, on land, or on a reef. `set-rode` lets chain out or takes it in: the boat can swing around the anchor as far as the chain beyond the water depth allows, and taking chain in pulls it toward the anchor. `retrieve-anchor` lifts it. Boat JSON includes `anchor` (`latitude`, `longitude`, `rode_m`, `depth_m`) or `null`. Depth is simulated, not navigation-grade bathymetry.
 
@@ -452,11 +455,12 @@ The boat has an electric motor. Throttle ranges from `-1` (full astern) to `1` (
 marineverse globe boats set-destination BOAT_UUID --latitude -33.85 --longitude 151.2
 marineverse globe boats set-steering BOAT_UUID --mode destination
 marineverse globe boats set-steering BOAT_UUID --mode wind
+marineverse globe boats set-heading BOAT_UUID --degrees 215 --steering compass
 marineverse globe boats clear-destination BOAT_UUID
 marineverse globe boats show BOAT_UUID --columns name,heading,steering,destination,destination-latitude,destination-longitude,destination-remaining
 ```
 
-The steering mode sets how the boat steers while nobody sails it live: `compass` (the default) holds the heading, `wind` keeps the apparent wind angle the boat had when it went offline, and `destination` follows the sea route to the destination. Destination steering needs the owner's Pro membership and a destination. It does not tack: while the course is within 40° of the true wind and the motor is off, the boat waits. Within 0.5 nm of the destination it switches to compass, and also anchors if nobody has sent a command for 30 minutes. After any change, wind and destination steering hold the heading for 2 minutes before steering again.
+The steering mode sets how the boat steers while nobody sails it live: `compass` (the default) holds the heading, `wind` holds the apparent wind angle the boat is sailing at when Wind steering takes over, and `destination` follows the sea route to the destination. Any heading, sail, motor or anchor command resets the wind angle, so steer to the wanted angle first. Destination steering needs the owner's Pro membership and a destination. It steers to the next route point at the polar speed and does not tack: when that course is too close to the wind to sail (the polars' no-go zone, about 30° off the true wind) and the motor is off, the boat points at the route point and makes no way until the wind shifts; with the motor on it motors there. Within 0.5 nm of the destination it switches to compass, and also anchors if nobody has sent a command for 30 minutes. After any change, wind and destination steering hold the heading for 2 minutes before steering again. `set-heading --steering compass` sends the heading and the steering mode in one update, so the boat keeps that heading instead of returning to wind or destination steering.
 
 A destination is any point in signed decimal degrees; it stays until you clear it, and clearing it switches destination steering back to compass. Destinations are public, like the boat's position. Boat JSON includes `steering_mode` and `destination` (`lat`, `lng`, `name`, and `remaining_nm` along the sea route, null without a route) or `null`.
 

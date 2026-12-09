@@ -43,7 +43,7 @@ const fields = new Set([
   'time_zone', 'longest_streak', 'total_count', 'count_unit', 'activities', 'count', 'level', 'streak_message', 'time', 'explain', 'history_unavailable_reason',
   'wind_speed_kn', 'my_result', 'latest_race', 'navigation', 'unqualified_entries', 'unqualified_count', 'total_sailors', 'race_contributions', 'max_points',
   'revealed_races_only', 'threshold_basis', 'calculated_through', 'my_position', 'my_points', 'my_races_completed', 'my_qualified', 'my_races_needed', 'races_needed',
-  'published_at', 'is_anchored', 'destination', 'lat', 'lng', 'remaining_nm', 'steering_mode', 'kind', 'sequence', 'duration', 'rating_boat_model', 'availability_reasons', 'change_unavailable_reason',
+  'published_at', 'is_anchored', 'is_drifting', 'destination', 'lat', 'lng', 'remaining_nm', 'steering_mode', 'kind', 'sequence', 'duration', 'rating_boat_model', 'availability_reasons', 'change_unavailable_reason',
   'day', 'activity', 'drp', 'total_entries', 'truncated', 'opportunities', 'sessions', 'available', 'error', 'globe_participation', 'participation_basis',
   'seconds', 'thirds', 'racesFinished', 'countryCode', 'publicKey',
   'session_key', 'next_start', 'day_of_week', 'hour', 'minute', 'time_label', 'time_zone_label', 'next_session_label', 'promoted', 'main_session', 'volunteers', 'community_volunteers', 'as_of', 'source', 'live', 'events', 'schema_version',

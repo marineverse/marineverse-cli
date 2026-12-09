@@ -6,7 +6,7 @@ const raceColumns: [string, (row: any) => unknown][] = [['RACE KEY', r => r.publ
 const rounded = (value: unknown) => typeof value === 'number' ? Math.round(value * 10) / 10 : value;
 const coordinate = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? value.toFixed(5) : value;
 // Weather columns read the server's interpolated `weather_now` estimate, not the first forecast sample.
-const boatColumns: [string, (row: any) => unknown][] = [['BOAT UUID', b => b.uuid], ['NAME', b => b.name], ['LATITUDE (°)', b => coordinate(b.latitude)], ['LONGITUDE (°)', b => coordinate(b.longitude)], ['HEADING (°)', b => rounded(b.heading)], ['SPEED (kn)', b => rounded(b.last_speed_kts ?? b.last_speed_in_kts)], ['LOCATION', b => b.location_name], ['MAIN', b => b.mainsail_hoist], ['JIB', b => b.jib_hoist], ['ANCHORED', b => b.is_anchored],
+const boatColumns: [string, (row: any) => unknown][] = [['BOAT UUID', b => b.uuid], ['NAME', b => b.name], ['LATITUDE (°)', b => coordinate(b.latitude)], ['LONGITUDE (°)', b => coordinate(b.longitude)], ['HEADING (°)', b => rounded(b.heading)], ['STW (kn)', b => rounded(b.last_speed_kts ?? b.last_speed_in_kts)], ['LOCATION', b => b.location_name], ['MAIN', b => b.mainsail_hoist], ['JIB', b => b.jib_hoist], ['ANCHORED', b => b.is_anchored], ['DRIFTING', b => b.is_drifting],
   ['WIND (kn)', b => rounded(b.weather_now?.wind_speed_kn)], ['WIND DIR (°)', b => rounded(b.weather_now?.wind_direction_deg)], ['CURRENT (kn)', b => rounded(b.weather_now?.current_speed_kn)],
   ['WAVE (m)', b => rounded(b.weather_now?.wave_height_m)], ['UPDATED (s ago)', b => b.time_since_last_update_seconds], ['IN PORT', b => b.in_port], ['OWNER', b => b.owner?.name],
   ['RODE (m)', b => b.anchor?.rode_m], ['DEPTH (m)', b => rounded(b.anchor?.depth_m)], ['MOTOR', b => b.motor_on], ['THROTTLE', b => b.motor_throttle],
@@ -20,7 +20,7 @@ const boatColumns: [string, (row: any) => unknown][] = [['BOAT UUID', b => b.uui
 const leaderboardColumns: [string, (row: any) => unknown][] = [['POS', e => e.position], ['BOAT UUID', e => e.boat.uuid], ['BOAT', e => e.boat.name], ['LATITUDE (°)', e => coordinate(e.boat.latitude)], ['LONGITUDE (°)', e => coordinate(e.boat.longitude)], ['STATE', e => e.state], ['DISTANCE (nm)', e => rounded(e.distanceToDestination)], ['RACE TIME (s)', e => rounded(e.raceTimeSeconds)], ['PENALTY (s)', e => e.penaltySeconds]];
 const historyColumns: Record<'logs' | 'port-calls' | 'passages', [string, (row: any) => unknown][]> = {
   logs: [['TIME (UTC)', l => l.timestamp], ['LATITUDE (°)', l => coordinate(l.latitude)], ['LONGITUDE (°)', l => coordinate(l.longitude)], ['HEADING (°)', l => rounded(l.heading)],
-    ['SPEED (kn)', l => rounded(l.last_speed_in_kts)], ['SOG (kn)', l => rounded(l.sog)], ['WIND (kn)', l => rounded(l.wind_speed)], ['CURRENT (kn)', l => rounded(l.current_speed)],
+    ['STW (kn)', l => rounded(l.last_speed_in_kts)], ['SOG (kn)', l => rounded(l.sog)], ['WIND (kn)', l => rounded(l.wind_speed)], ['CURRENT (kn)', l => rounded(l.current_speed)],
     ['TWA (°)', l => rounded(l.twa)], ['AWA (°)', l => rounded(l.awa)], ['NOTE', l => l.event ?? (l.offline ? 'offline' : '')]],
   'port-calls': [['TIME (UTC)', c => c.event_timestamp], ['EVENT', c => c.event_type], ['PORT', c => c.port?.name], ['PORT UUID', c => c.port?.uuid]],
   passages: [['PASSAGE UUID', p => p.uuid], ['FROM', p => p.startPort?.name], ['TO', p => p.endPort?.name], ['DEPARTED (UTC)', p => p.departedAt],
@@ -33,7 +33,7 @@ const tutorialColumns:[string, (row: any) => unknown][] = [['TUTORIAL', r => r.n
 const distanceColumns: [string, (row: any) => unknown][] = [['BOAT TYPE', r => r.boat_type], ['DISTANCE (nm)', r => rounded(r.total_distance_nm)], ['TIME (min)', r => rounded(r.total_time_minutes)]];
 export const columnNames = {
   ...racingColumnNames,
-  boats: ['uuid', 'name', 'latitude', 'longitude', 'heading', 'speed', 'location', 'main', 'jib', 'anchored', 'wind', 'wind-dir', 'current', 'wave', 'update-age', 'in-port', 'owner', 'rode', 'depth', 'motor', 'throttle', 'battery', 'cog', 'sog', 'twa', 'awa', 'tws', 'aws', 'readings-source', 'readings-time', 'steering', 'destination', 'destination-latitude', 'destination-longitude', 'destination-remaining'],
+  boats: ['uuid', 'name', 'latitude', 'longitude', 'heading', 'speed', 'location', 'main', 'jib', 'anchored', 'drifting', 'wind', 'wind-dir', 'current', 'wave', 'update-age', 'in-port', 'owner', 'rode', 'depth', 'motor', 'throttle', 'battery', 'cog', 'sog', 'twa', 'awa', 'tws', 'aws', 'readings-source', 'readings-time', 'steering', 'destination', 'destination-latitude', 'destination-longitude', 'destination-remaining'],
   races: ['key', 'name', 'state', 'start'],
   leaderboard: ['position', 'uuid', 'name', 'latitude', 'longitude', 'state', 'distance', 'race-time', 'penalty'],
   tutorials: ['name', 'status', 'started', 'finished'],
@@ -41,7 +41,7 @@ export const columnNames = {
 };
 export type TableKind = keyof typeof columnNames;
 // Column names kept from earlier releases.
-const columnAliases: Partial<Record<TableKind, Record<string, string>>> = { boats: { engine: 'motor' } };
+const columnAliases: Partial<Record<TableKind, Record<string, string>>> = { boats: { engine: 'motor', stw: 'speed' } };
 
 export function validateColumns(kind: TableKind, requested?: string): string[] | undefined {
   if (requested === undefined) return undefined;
@@ -52,7 +52,7 @@ export function validateColumns(kind: TableKind, requested?: string): string[] |
   return columns;
 }
 // Optional columns appear only when requested with --columns, keeping default tables compact.
-const optionalColumns: Partial<Record<TableKind, number>> = { boats: 10 };
+const optionalColumns: Partial<Record<TableKind, number>> = { boats: 11 };
 function selected(kind: TableKind, columns: [string, (row: any) => unknown][], names?: string[]) {
   return names ? names.map(name => columns[columnNames[kind].indexOf(name)]!) : columns.slice(0, optionalColumns[kind]);
 }
@@ -134,6 +134,14 @@ export function human(data: any, columns?: string[]): string {
   }
   if (data.logbook) return `${table(data.logbook, logbookColumns)}\n${pagination(data.pagination)}`;
   if (data.entry?.recorded_at) return table([data.entry], logbookColumns);
+  if (data.entry?.keyPoints) {
+    const entry = data.entry;
+    const details = ['position', 'state', 'raceTimeSeconds', 'penaltySeconds', 'finishTime', 'distanceToDestination', 'earlyStartAt'].filter(key => entry[key] != null).map(key => `${key}: ${safe(entry[key])}`).join('\n');
+    return [`${safe(entry.boat.name)} (${safe(entry.publicKey)})${details ? `\n${details}` : ''}`,
+      `Passages\n${table(entry.passages, [['CONTROL', p => p.name], ['KIND', p => p.kind], ['PASSED (UTC)', p => p.passedAt], ['MANUAL', p => p.manual]])}`,
+      `Key points\n${table(entry.keyPoints, [['KIND', k => k.kind], ['NAME', k => k.name], ['TIME (UTC)', k => k.at], ['LATITUDE (°)', k => coordinate(k.lat)], ['LONGITUDE (°)', k => coordinate(k.lng)]])}`,
+      `Logbook\n${table(entry.logbook, [['TIME (UTC)', l => l.recordedAt], ['COMMENT', l => l.comment]])}`].join('\n\n');
+  }
   if (typeof data.boat?.is_followed === 'boolean') return `${data.boat.is_followed ? 'Following' : 'Stopped following'} ${safe(data.boat.name)} (${safe(data.boat.uuid)}).`;
   if (data.boat) return `${table([{ ...data.boat, weather_now: data.weather_now }], selected('boats', boatColumns, columns))}${data.warning ? `\n${safe(data.warning)}` : ''}${data.verified === true ? '\nUpdate verified.' : ''}`;
   return Object.entries(data).map(([key, value]) => `${key}: ${safe(typeof value === 'object' ? JSON.stringify(value) : value)}`).join('\n');

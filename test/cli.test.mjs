@@ -20,9 +20,14 @@ const inheritedEnvironment = Object.fromEntries(Object.entries(process.env).filt
 const originalFetch = globalThis.fetch;
 
 let server, directory, environment, requests, currentBoat, refreshCount, failRead, failure, sailingData, deviceStart, devicePolls, revokeStatuses, boatSnapshot;
-const race = { publicKey: 'race-key', name: 'Test Race', state: 'active', entries: [{ position: 1,
+const race = { publicKey: 'race-key', name: 'Test Race', state: 'active', entries: [{ publicKey: 'entry-key', position: 1,
   boat: { uuid: 'boat-key', name: 'Boat', heading: 90, id: 999 }, owner: { name: 'Owner', uuid: 'owner-key', id: 123 }, penaltySeconds: 30 }],
   entriesPagination: { current_page: 1, per_page: 25, total_entries: 1, total_pages: 1 } };
+const raceEntry = { ...race.entries[0], state: 'finished', raceTimeSeconds: 3600, isMine: false, earlyStartAt: null,
+  passages: [{ featureId: 'gate-1', kind: 'gate', name: 'Start gate', passedAt: '2026-12-01T10:05:00Z', crossingPoint: { lat: -36.8, lng: 174.7 }, manual: false }],
+  keyPoints: [{ kind: 'gun', name: null, at: '2026-12-01T10:00:00Z', lat: -36.84, lng: 174.76 }],
+  logbook: [{ id: 'race-log-uuid', recordedAt: '2026-12-01T10:00:00Z', comment: 'Gun', readings: { lat: -36.84, lng: 174.76 } }],
+  mapBoat: { uuid: 'boat-key', tracks: [[174.76, -36.84]] } };
 const feedbackPost = { uuid: 'post-uuid', slug: 'better-docking', board_slug: 'sailing', title: 'Better docking', description: 'More practice.\n\nIn strong wind.',
   status: 'planned', vote_count: 2, comment_count: 1, upvoted_by_me: true, id: 99,
   author: { name: 'Test Sailor', uuid: 'profile-uuid', email: 'private@example.test', id: 88 },
@@ -95,7 +100,8 @@ before(async () => {
     if (req.url === '/api/v3/ai/ask') return send(200, { answer: 'Ease the sheet.\nThen reef.', interaction_uuid: '00000000-0000-4000-8000-000000000002', tokens: { consumed: 20, remaining: 73 }, user_id: 99 });
     if (req.url === '/api/v2/globe/races') return send(200, { registration_open_races: [], active_races: [race], finished_races: [] });
     if (new URL(req.url, 'http://localhost').pathname === '/api/v2/globe/races/race-key') return send(200, { race });
-    if (req.url === '/api/v2/globe/boats/boat-key/profile') return send(200, { boat: currentBoat, races: { active: [race], past: [] }, ...boatSnapshot });
+    if (req.url === '/api/v2/globe/races/race-key/entries/entry-key') return send(200, { entry: raceEntry });
+    if (req.url === '/api/v2/globe/boats/boat-key/profile') return send(200, { boat: currentBoat, races: { active: [{ ...race, entryPublicKey: 'entry-key' }], past: [] }, ...boatSnapshot });
     if (req.url === '/api/v3/globe_boats') return send(200, { boats: [currentBoat] });
     if (req.url.startsWith('/api/v3/globe_boats/boat-key/history?')) {
       const query = new URL(req.url, 'http://localhost').searchParams;
@@ -119,7 +125,7 @@ before(async () => {
     if (req.url === '/api/v3/globe_boats/boat-key') {
       if (req.method === 'PATCH') {
         Object.assign(currentBoat, JSON.parse(body).boat);
-        currentBoat.is_anchored = currentBoat.mainsail_hoist < 0.05 && currentBoat.jib_hoist < 0.05;
+        currentBoat.is_drifting = !currentBoat.anchor && currentBoat.mainsail_hoist < 0.05 && currentBoat.jib_hoist < 0.05 && !currentBoat.motor_on;
         return send(200, { boat: currentBoat });
       }
       if (failRead) return send(503, { error: 'Readback unavailable' });
@@ -575,6 +581,22 @@ test('leaderboard preserves server rank and penalty', async () => {
   const result = (await cli('--json', 'globe', 'races', 'leaderboard', 'race-key')).json();
   assert.equal(result.data.entries[0].position, 1);
   assert.equal(result.data.entries[0].penaltySeconds, 30);
+  assert.equal(result.data.entries[0].publicKey, 'entry-key');
+});
+test('race entry reads one public entry with passages, key points, early start and race logbook', async () => {
+  await signedIn();
+  const result = await cli('--json', 'globe', 'races', 'entry', 'race-key', 'entry-key');
+  assert.equal(result.code, 0, result.stdout);
+  assert.deepEqual(requests.map(r => [r.method, r.path, r.authorization]), [['GET', '/api/v2/globe/races/race-key/entries/entry-key', undefined]]);
+  const data = result.json().data.entry;
+  assert.equal(data.publicKey, 'entry-key');
+  assert.deepEqual([data.passages, data.keyPoints, data.logbook, data.earlyStartAt], [raceEntry.passages, raceEntry.keyPoints, raceEntry.logbook, null]);
+  assert.doesNotMatch(result.stdout, /mapBoat|tracks|isMine|999|123/);
+  assert.match((await cli('globe', 'races', 'entry', 'race-key', 'entry-key')).stdout,
+    /^Boat \(entry-key\)\nposition: 1\nstate: finished\nraceTimeSeconds: 3600\npenaltySeconds: 30\n\nPassages\nCONTROL\s+KIND\s+PASSED \(UTC\)\s+MANUAL\nStart gate\s+gate\s+2026-12-01T10:05:00Z\s+false\n\nKey points\nKIND\s+NAME\s+TIME \(UTC\)\s+LATITUDE \(°\)\s+LONGITUDE \(°\)\ngun\s+—\s+2026-12-01T10:00:00Z\s+-36\.84000\s+174\.76000\n\nLogbook\nTIME \(UTC\)\s+COMMENT\n2026-12-01T10:00:00Z\s+Gun\n$/);
+  requests = [];
+  assert.equal((await cli('globe', 'races', 'entry', 'race-key', '../entry')).code, 2);
+  assert.equal(requests.length, 0);
 });
 test('race show and leaderboard read one leaderboard page and return its pagination', async () => {
   for (const command of ['show', 'leaderboard']) {
@@ -701,6 +723,7 @@ test('public boat profile JSON keeps an allowlist of useful sections and drops p
   assert.equal(data.passages[0].rhumbDistanceNm, 120.5);
   assert.deepEqual(data.seas_visited, [{ sea: { name: 'Hauraki Gulf' }, first_visited_at: '2026-09-29T11:00:00Z', latest_visited_at: '2026-09-29T12:00:00Z', visit_count: 2 }]);
   assert.doesNotMatch(JSON.stringify(data), /invite|secret|memberId|internal_id/);
+  assert.deepEqual(data.races.active[0], { publicKey: 'race-key', entryPublicKey: 'entry-key', name: 'Test Race', state: 'active' });
   boatSnapshot = { weather: {}, port_calls: [] };
   const empty = (await cli('--json', 'globe', 'boats', 'profile', 'boat-key')).json().data;
   assert.deepEqual([empty.weather, empty.last_port_call], [null, null]);
@@ -774,8 +797,9 @@ test('boats list requests weather only when a weather column is selected', async
   Object.assign(currentBoat, { time_since_last_update_seconds: 30 });
   boatSnapshot = { weather_now: { wind_speed_kn: 12.34, wind_direction_deg: 270, current_speed_kn: 0.4, wave_height_m: 1.2 } };
   const plain = await cli('globe', 'boats', 'list', '--mine', '--columns', 'name,speed,update-age');
-  assert.match(plain.stdout, /NAME\s+SPEED \(kn\)\s+UPDATED \(s ago\)\nBoat\s+—\s+30/);
+  assert.match(plain.stdout, /NAME\s+STW \(kn\)\s+UPDATED \(s ago\)\nBoat\s+—\s+30/);
   assert.deepEqual(requests.filter(r => r.path.startsWith('/api/v3/globe_boats')).map(r => r.path), ['/api/v3/globe_boats']);
+  assert.equal((await cli('globe', 'boats', 'list', '--mine', '--columns', 'name,stw,update-age')).stdout, plain.stdout);
   requests = [];
   const weather = await cli('globe', 'boats', 'list', '--mine', '--columns', 'name,heading,wind,update-age');
   assert.match(weather.stdout, /NAME\s+HEADING \(°\)\s+WIND \(kn\)\s+UPDATED \(s ago\)\nBoat\s+90\s+12\.3\s+30/);
@@ -837,9 +861,10 @@ test('sail controls send one authenticated patch, preserve omitted sails, and ve
     assert.equal(result.json().data.verified, true);
     for (const field of ['mainsail_hoist', 'jib_hoist']) assert.equal(result.json().data.boat[field], expected[field] ?? before[field]);
   }
-  const table = await cli('globe', 'boats', 'show', 'boat-key', '--columns', 'name,main,jib,anchored');
-  assert.match(table.stdout, /MAIN\s+JIB\s+ANCHORED/);
-  assert.match(table.stdout, /Boat\s+0\s+0\s+true/);
+  const table = await cli('globe', 'boats', 'show', 'boat-key', '--columns', 'name,main,jib,anchored,drifting');
+  assert.match(table.stdout, /MAIN\s+JIB\s+ANCHORED\s+DRIFTING/);
+  assert.match(table.stdout, /Boat\s+0\s+0\s+false\s+true/);
+  assert.equal((await cli('globe', 'boats', 'show', 'boat-key', '--json')).json().data.boat.is_drifting, true);
   const publicBoat = boat({ uuid: 'boat-key', mainsail_hoist_level: 0.2, jib_hoist_level: 0, is_anchored: false });
   assert.equal(publicBoat.mainsail_hoist, 0.2);
   assert.equal(publicBoat.jib_hoist, 0);
@@ -1048,6 +1073,18 @@ test('authenticated list, heading and rename read back saved state', async () =>
   const rename = await cli('--json', 'globe', 'boats', 'rename', 'boat-key', '--name', 'New Boat');
   assert.equal(rename.json().data.boat.name, 'New Boat');
   assert.ok(requests.every(r => r.authorization === 'Bearer access-0'));
+});
+test('set-heading with --steering sends heading and steering mode in one update and verifies both', async () => {
+  await signedIn();
+  requests = [];
+  const result = await cli('--json', 'globe', 'boats', 'set-heading', 'boat-key', '--degrees', '215', '--steering', 'compass');
+  assert.equal(result.code, 0, result.stdout);
+  assert.deepEqual(requests.map(r => [r.method, r.path]), [['PATCH', '/api/v3/globe_boats/boat-key'], ['GET', '/api/v3/globe_boats/boat-key']]);
+  assert.deepEqual(JSON.parse(requests[0].body), { boat: { heading: 215, steering_mode: 'compass' } });
+  assert.deepEqual([result.json().data.boat.heading, result.json().data.boat.steering_mode, result.json().data.verified], [215, 'compass', true]);
+  requests = [];
+  assert.equal((await cli('--json', 'globe', 'boats', 'set-heading', 'boat-key', '--degrees', '215', '--steering', 'autopilot')).code, 2);
+  assert.equal(requests.length, 0);
 });
 test('followed boats list, follow and unfollow use normal login, are not retried, and surface server refusals', async () => {
   await signedIn();

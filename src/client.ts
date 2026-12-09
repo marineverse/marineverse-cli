@@ -24,7 +24,7 @@ function identifier(value: string): string {
   return encodeURIComponent(value);
 }
 export function boat(value: any) {
-  const data = pick(value, ['uuid', 'name', 'heading', 'location_name', 'latitude', 'longitude', 'p_lat', 'p_lng', 'last_speed_kts', 'last_speed_in_kts', 'mainsail_hoist', 'jib_hoist', 'is_anchored', 'is_owner', 'is_crew',
+  const data = pick(value, ['uuid', 'name', 'heading', 'location_name', 'latitude', 'longitude', 'p_lat', 'p_lng', 'last_speed_kts', 'last_speed_in_kts', 'mainsail_hoist', 'jib_hoist', 'is_anchored', 'is_drifting', 'is_owner', 'is_crew',
     'time_since_last_update_seconds', 'in_port', 'crew_role', 'weather_now', 'anchor', 'battery_capacity_wh', 'battery_energy_wh', 'steering_mode']);
   // The server's flat readings: signed awa/twa, null when unavailable.
   for (const field of ['awa', 'twa', 'aws', 'tws', 'course_over_ground', 'speed_over_ground_in_kts',
@@ -54,7 +54,7 @@ function raceSummary(value: any) {
   return data;
 }
 function entry(value: any) {
-  return { ...pick(value, ['position', 'finishTime', 'penaltySeconds', 'raceTimeSeconds', 'distanceToDestination', 'passedFeatureCount', 'nextFeatureDistanceNm', 'state', 'lastUpdate']),
+  return { ...pick(value, ['publicKey', 'position', 'finishTime', 'penaltySeconds', 'raceTimeSeconds', 'distanceToDestination', 'passedFeatureCount', 'nextFeatureDistanceNm', 'state', 'lastUpdate']),
     nextFeature: value.nextFeature == null ? null : pick(value.nextFeature, ['id', 'kind', 'name', 'sequence']),
     boat: boat(value.boat), owner: pick(value.owner, ['uuid', 'name', 'countryCode', 'sailNumber']) };
 }
@@ -170,6 +170,15 @@ export class MarineVerseClient {
     return { ...raceSummary(race), ...pick(race, ['description', 'publishedAt']), ...raceCourse(race), entries: array(race.entries).map(entry),
       entries_pagination: pick(race.entriesPagination, ['current_page', 'per_page', 'total_entries', 'total_pages']) };
   }
+  // One public race entry with the controls it passed, its key points and the boat's race logbook; its map tracks are left out.
+  async raceEntry(raceKey: string, entryKey: string) {
+    const result = object(await this.publicGet(`/races/${identifier(raceKey)}/entries/${identifier(entryKey)}`));
+    const value = object(result.entry);
+    return { entry: { ...entry(value), earlyStartAt: value.earlyStartAt ?? null,
+      passages: array(value.passages).map(passage => pick(passage, ['featureId', 'kind', 'name', 'passedAt', 'crossingPoint', 'manual'])),
+      keyPoints: array(value.keyPoints).map(point => pick(point, ['kind', 'name', 'at', 'lat', 'lng'])),
+      logbook: array(value.logbook).map(log => pick(log, ['id', 'recordedAt', 'comment', 'readings'])) } };
+  }
   // Deliberate allowlist of public profile sections. Logs, tracks, crew members and owner-only
   // controls (applications, invite links) are never passed through.
   async profile(uuid: string) {
@@ -184,7 +193,7 @@ export class MarineVerseClient {
         startPort: port(passage.startPort), endPort: port(passage.endPort) })) : undefined,
       seas_visited: result.seas_visited ? array(result.seas_visited).map(visit => ({ sea: pick(visit.sea, ['name']), ...pick(visit, ['first_visited_at', 'latest_visited_at', 'visit_count']) })) : undefined,
       races: result.races ? Object.fromEntries(['active', 'past'].map(group => [group,
-        array(result.races[group]).map(item => pick(item, ['publicKey', 'name', 'state', 'finishTime']))])) : undefined };
+        array(result.races[group]).map(item => pick(item, ['publicKey', 'entryPublicKey', 'name', 'state', 'finishTime']))])) : undefined };
   }
   // Weather is opt-in: the server adds each boat's `weather_now` estimate within one bounded request.
   async boats(weather = false) {
@@ -253,7 +262,7 @@ export class MarineVerseClient {
         ? Math.abs(verified.boat.destination?.lat - destination.lat) < 1e-6 && Math.abs(verified.boat.destination?.lng - destination.lng) < 1e-6
         : verified.boat[key] === value);
       return { ...verified, requested_change: change, update_accepted: true, verified: matches,
-        ...(!matches ? { warning: 'The saved state differs from the request. Simulation or another controller may have adjusted it; anchored boats turn with the wind.' } : {}) };
+        ...(!matches ? { warning: 'The saved state differs from the request. Simulation or another controller may have adjusted it; anchored or drifting boats turn with the wind.' } : {}) };
     } catch {
       return { boat: accepted, requested_change: change, update_accepted: true, verified: false, warning: 'Update accepted, but readback failed. Check boat state before retrying.' };
     }

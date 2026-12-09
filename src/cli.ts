@@ -315,6 +315,8 @@ function registerFeatureCommands(program: Command, services: Services): void {
     .action((key, opts, command) => invoke(command, client => client.race(key, opts.page === undefined ? undefined : Number(opts.page))));
   tableCommand(races.command('leaderboard <race-key>'), 'leaderboard').description('Server-ranked leaderboard including time penalties').option('--page <number>', 'Read a leaderboard page (default 1)')
     .action((key, opts, command) => invoke(command, async client => { const race = await client.race(key, opts.page === undefined ? undefined : Number(opts.page)); return { publicKey: race.publicKey, name: race.name, entries: race.entries, entries_pagination: race.entries_pagination }; }));
+  races.command('entry <race-key> <entry-key>').description('One race entry: controls passed, key points, early start and race logbook')
+    .action((raceKey, entryKey, _opts, command) => invoke(command, client => client.raceEntry(raceKey, entryKey)));
   const boats = globe.command('boats').description('Public profiles and authenticated boat controls');
   browserCommand(boats, 'open <boat-uuid>', 'Open a public boat profile on the website', key => `/globe/boats-profiles/${key}`);
   browserCommand(boats, 'view-3d <boat-uuid>', 'Open the boat’s 3D view on the website', key => `/globe/boats-profiles/${key}/3d`);
@@ -340,14 +342,16 @@ function registerFeatureCommands(program: Command, services: Services): void {
     .option('--comment <text>', 'Comment, up to 1000 characters')
     .action((uuid, opts, command) => invoke(command, client => client.logEntry(uuid, opts.comment)));
   tableCommand(boats.command('set-heading <boat-uuid>'), 'boats').requiredOption('--degrees <number>', 'Heading from 0 through 360 (360 becomes 0)')
+    .addOption(new Option('--steering <mode>', 'Also set the steering mode in the same update').choices(['compass', 'wind', 'destination']))
     .action((uuid, opts, command) => {
       const heading = Number(opts.degrees);
       if (!opts.degrees.trim() || !Number.isFinite(heading) || heading < 0 || heading > 360) usage('Heading must be a finite number between 0 and 360.');
-      return invoke(command, client => client.updateBoat(uuid, { heading: heading % 360 }));
+      const change = { heading: heading % 360, ...(opts.steering === undefined ? {} : { steering_mode: opts.steering }) };
+      return invoke(command, client => client.updateBoat(uuid, change));
     });
   for (const [name, level, description] of [
     ['raise-sails', 1, 'Fully raise both sails to start sailing'],
-    ['lower-sails', 0, 'Fully lower both sails (the boat holds its position)'],
+    ['lower-sails', 0, 'Fully lower both sails (the boat drifts)'],
   ] as const) {
     tableCommand(boats.command(`${name} <boat-uuid>`), 'boats').description(description)
       .action((uuid, _opts, command) => invoke(command, client => client.updateBoat(uuid, { mainsail_hoist: level, jib_hoist: level })));
