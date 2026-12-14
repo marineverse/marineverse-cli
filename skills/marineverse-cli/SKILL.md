@@ -22,7 +22,7 @@ Read only the reference needed for the task:
 
 - Discover organizations or list, join and leave your clubs: [clubs and memberships](references/clubs.md).
 - FAQs, sailing glossary, product releases, links and Discord: [public content](references/public-content.md).
-- Multiplayer, Daily Race Practice and Globe races, entry performance, comparisons, and boat profiles: [racing and profiles](references/races.md).
+- Multiplayer, fleet-hosted, Daily Race Practice and Globe races, entry performance, comparisons, and boat profiles: [racing and profiles](references/races.md).
 - Profile, lessons and lifetime distance: [account data](references/account.md).
 - Requested heading, sails, motor, anchor, steering, destination, logbook entry or rename: [boat controls](references/boat-controls.md).
 - Roadmap, posts, comments and votes: [feedback](references/feedback.md).

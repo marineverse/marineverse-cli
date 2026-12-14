@@ -505,3 +505,34 @@ test('activity validation names the supplied flag and participation accepts serv
     assert.equal(requests.length, before);
   } finally { globalThis.fetch = original; }
 });
+
+test('fleet-hosted races and entries always use the signed-in session and keep private track links out of output', async () => {
+  const { client, call } = setup();
+  const requests = [];
+  const signed = 'https://fixture.s3.us-east-1.amazonaws.com/track.csv?fixture_signature=redact';
+  const fleetEntry = { ...entry, is_bot: false, is_mine: true, track_url: signed, maneuvers: [{ type: 'tack', game_time: 30 }] };
+  const fleetRace = { public_key: 'race-one', name: 'Fixture fleet race', bot_count: 1, course_name: 's1313', race_seed: 47,
+    course: { markers: [{ x: 0, z: 50 }], order: [0] }, entries: [fleetEntry], ai_summary: 'A close race.', links };
+  client.auth.get = async (path, scope) => {
+    requests.push({ path, scope });
+    return path.endsWith('/races') ? { races: [fleetRace], pagination: { current_page: 1 } } : path.includes('/entries/') ? { entry: fleetEntry } : { race: fleetRace };
+  };
+  const list = await call('fleet-hosted', 'races', 'list', '--json');
+  assert.equal(list.code, 0, list.error);
+  assert.equal(list.data.races[0].bot_count, 1);
+  const show = await call('fleet-hosted', 'races', 'show', 'race-one', '--json');
+  assert.deepEqual(show.data.race.course, fleetRace.course);
+  assert.equal(show.data.race.entries[0].is_mine, true);
+  const legs = await call('fleet-hosted', 'entries', 'legs', 'entry-one');
+  assert.match(legs.output, /Leg 1[\s\S]*125/);
+  const maneuvers = await call('fleet-hosted', 'entries', 'maneuvers', 'entry-one', '--json');
+  assert.deepEqual(maneuvers.data.entry.maneuvers, [{ type: 'tack', game_time: 30 }]);
+  for (const result of [list, show, legs, maneuvers]) assert.doesNotMatch(result.output, /amazonaws|fixture_signature/);
+  assert.deepEqual(requests, [
+    { path: '/api/v3/racing/fleet-hosted/races', scope: 'sailing_cv' },
+    { path: '/api/v3/racing/fleet-hosted/races/race-one', scope: 'sailing_cv' },
+    { path: '/api/v3/racing/fleet-hosted/entries/entry-one', scope: 'sailing_cv' },
+    { path: '/api/v3/racing/fleet-hosted/entries/entry-one', scope: 'sailing_cv' }
+  ]);
+  for (const args of [['entries', 'list', '--mine'], ['entries', 'compare', 'a', 'b'], ['ratings', 'list']]) assert.notEqual((await call('fleet-hosted', ...args)).code, 0);
+});

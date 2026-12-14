@@ -1,6 +1,6 @@
 # MarineVerse CLI
 
-Explore Multiplayer, Daily Race Practice and Globe racing, read your sailing progress, and control boats you own or crew.
+Explore Multiplayer, fleet-hosted, Daily Race Practice and Globe racing, read your sailing progress, and control boats you own or crew.
 
 This is a V1 preview. The public production OAuth client ID is included.
 
@@ -103,6 +103,24 @@ marineverse stats distance --boat yacht --json
 Use `progress show --columns name,status` or `stats distance --columns boat,distance` to choose table columns. `profile open`, `progress open`, and `stats open` open the matching website pages; add `--no-browser` to print the URL. These website commands use the browser's own session.
 
 Login handles all required permissions. If an older session needs updated permissions, run `marineverse login` again. No extra feature settings are needed.
+
+## Fleet-hosted racing
+
+Fleet races hosted on MarineVerse servers, raced in the browser. Sign in with `marineverse login`. Use the room key from the list or paste a MarineVerse room link. Opening a race takes you to the website where you can join or watch. Add `--no-browser` to print the link instead.
+
+```sh
+marineverse racing fleet-hosted rooms list
+marineverse racing fleet-hosted rooms list --all
+marineverse racing fleet-hosted rooms show ROOM_KEY
+marineverse racing fleet-hosted rooms open ROOM_KEY
+marineverse racing fleet-hosted races list
+marineverse racing fleet-hosted races show RACE_KEY
+marineverse racing fleet-hosted races summary RACE_KEY
+marineverse racing fleet-hosted entries legs ENTRY_KEY
+marineverse racing fleet-hosted races export RACE_KEY --out ./race
+```
+
+The default room list shows joinable races. Use `--all` to include full and underway races. You see the races you started. Race and entry commands work as for the other racing modes, without rankings or comparisons. Export also accepts a MarineVerse replay URL. Keep exported tracks private.
 
 ## Racing
 

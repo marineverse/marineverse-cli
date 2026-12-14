@@ -1,4 +1,5 @@
 import { usage } from './errors.js';
+import { exportHuman } from './fleet-hosted-export.js';
 import { racingHuman, racingColumnNames } from './racing-output.js';
 import { safe, table } from './format.js';
 export { safe } from './format.js';
@@ -72,6 +73,19 @@ function richText(value: any, source: string): string {
 }
 
 export function human(data: any, columns?: string[]): string {
+  const exported = exportHuman(data);
+  if (exported !== undefined) return exported;
+  if (data.rooms || data.room) {
+    const rooms = data.rooms ?? [data.room];
+    if (!rooms.length) return 'No matching fleet-hosted races.';
+    return table(rooms, [
+      ['ROOM KEY', r => r.public_key], ['BOAT', r => r.boat_model], ['PHASE', r => r.phase],
+      ['AVAILABILITY', r => r.availability], ['WATCH', r => r.watchable ? 'yes' : 'no'],
+      ['FREE', r => r.human_places_available], ['BOTS', r => r.bot_count], ['SKILL', r => r.bot_skill],
+      ['WIND (kn)', r => r.base_wind_speed_kts], ['COURSE', r => r.course], ['COLLISIONS', r => r.collision],
+      ...(data.room ? [['URL', (r: any) => r.web_url] as [string, (r: any) => string]] : []),
+    ]);
+  }
   const racing = racingHuman(data, columns);
   if (racing !== undefined) return racing;
   if (data.topics) return table(data.topics, [['TOPIC', topic => topic.slug], ['TITLE', topic => topic.title], ['URL', topic => topic.url]]);

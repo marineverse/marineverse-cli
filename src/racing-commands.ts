@@ -2,6 +2,9 @@ import { Command, Option } from 'commander';
 import type { MarineVerseClient } from './client.js';
 import { racingViews, seriesTypes, type RacingMode } from './racing.js';
 import type { TableKind } from './output.js';
+import { exportFleetHostedRace } from './fleet-hosted-export.js';
+import { fleetHostedUrl } from './fleet-hosted-links.js';
+import { fleetHostedRoom, fleetHostedRooms } from './fleet-hosted-rooms.js';
 
 interface CommandHelpers {
   invoke: (command: Command, action: (client: MarineVerseClient) => Promise<unknown>) => Promise<void>;
@@ -10,7 +13,7 @@ interface CommandHelpers {
 }
 
 export function registerRacingCommands(program: Command, { invoke, showUrl, tableCommand }: CommandHelpers): void {
-  const racing = program.command('racing').description('Multiplayer, Daily Race Practice and Globe racing');
+  const racing = program.command('racing').description('Multiplayer, fleet-hosted, Daily Race Practice and Globe racing');
   const groups = [racing];
   const action = (command: Command, read: (client: MarineVerseClient) => Promise<unknown>) => invoke(command, read);
   const filters = (opts: any) => ({ ...opts, ...(opts.page !== undefined ? { page: Number(opts.page) } : {}), ...(opts.days !== undefined ? { days: Number(opts.days) } : {}) });
@@ -52,8 +55,21 @@ export function registerRacingCommands(program: Command, { invoke, showUrl, tabl
   tournaments.command('show <tournament-key>').description('Read tournament participants and scheduled matches')
     .action((key, _opts, command) => action(command, client => client.racing.tournament(key)));
   links(tournaments, '<tournament-key>', (client, key) => client.racing.tournament(key), 'tournament');
-  for (const mode of ['multiplayer', 'drp', 'globe'] as RacingMode[]) {
-    const group = racing.command(mode).description(mode === 'drp' ? 'Daily Race Practice' : `${mode === 'globe' ? 'Globe' : 'Multiplayer'} races`); groups.push(group);
+  const descriptions: Record<RacingMode, string> = { multiplayer: 'Multiplayer races', drp: 'Daily Race Practice', globe: 'Globe races',
+    'fleet-hosted': 'Fleet races hosted on MarineVerse servers: open rooms and your races (login required)' };
+  for (const mode of ['multiplayer', 'fleet-hosted', 'drp', 'globe'] as RacingMode[]) {
+    const group = racing.command(mode).description(descriptions[mode]); groups.push(group);
+    if (mode === 'fleet-hosted') {
+      const rooms = group.command('rooms').description('Live rooms you can join or watch'); groups.push(rooms);
+      rooms.command('list').description('List races open to join')
+        .option('--all', 'Include full and underway races')
+        .action((opts, command) => action(command, client => fleetHostedRooms(client, !!opts.all)));
+      rooms.command('show <room>').description('Check race settings and available places by room key or URL')
+        .action((room, _opts, command) => action(command, client => fleetHostedRoom(client, room)));
+      rooms.command('open <room>').description('Open a race by room key or URL')
+        .option('--no-browser', 'Print the URL without opening a browser')
+        .action((room, opts, command) => showUrl(command, fleetHostedUrl(room, 'rooms'), opts.browser));
+    }
     if (mode === 'multiplayer') group.command('schedule').description('Read regular sailing sessions and their IANA time zones')
       .action((_opts, command) => action(command, client => client.racing.schedule()));
     if (mode === 'globe') group.command('hall-of-fame').description('Read the Hall of Fame (podium finishes) and Corinthian Trophy (races finished), top 10 each')
@@ -61,7 +77,7 @@ export function registerRacingCommands(program: Command, { invoke, showUrl, tabl
     const races = group.command('races').description('Recent races, your races and race results'); groups.push(races);
     const list = tableCommand(page(races.command('list').option('--mine', 'List your recent races (login required)')), 'racing-races');
     if (mode === 'drp') list.option('--league <league-key>', 'Filter by league');
-    if (mode !== 'globe') list.option('--boat <model>', 'Filter by boat model');
+    if (mode !== 'globe' && mode !== 'fleet-hosted') list.option('--boat <model>', 'Filter by boat model');
     list.action((opts, command) => action(command, client => client.racing.races(mode, filters(opts))));
     tableCommand(page(races.command('show <race-key>')), 'racing-results').description('Read race details and server-ranked results')
       .action((key, opts, command) => action(command, client => client.racing.race(mode, key, opts.page === undefined ? undefined : Number(opts.page))));
@@ -82,10 +98,13 @@ export function registerRacingCommands(program: Command, { invoke, showUrl, tabl
         return { race: { public_key: race.public_key, name: race.name, results_available: race.results_available, entries_pagination: race.entries_pagination,
           entry_stats: (race.entries ?? []).map((entry: any) => ({ public_key: entry.public_key, name: entry.name, stats: entry.stats ?? null })) } };
       }));
+    if (mode === 'fleet-hosted') races.command('export <race-key>').description('Save private race details and a CSV track for each sailor and bot')
+      .requiredOption('--out <directory>', 'New or empty output directory')
+      .action((key, opts, command) => action(command, client => exportFleetHostedRace(client, key, opts.out)));
     links(races, '<race-key>', (client, key) => client.racing.race(mode, key), 'race');
     if (mode === 'globe') continue;
     const entries = group.command('entries').description('Race entry performance and comparisons'); groups.push(entries);
-    tableCommand(page(entries.command('list').requiredOption('--mine', 'Read your race entry history (login required)')), 'racing-results')
+    if (mode !== 'fleet-hosted') tableCommand(page(entries.command('list').requiredOption('--mine', 'Read your race entry history (login required)')), 'racing-results')
       .option('--since <timestamp>', 'Entries at or after this ISO 8601 timestamp')
       .option('--race <race-key>', 'Read all your attempts for one race')
       .action((opts, command) => action(command, client => client.racing.entries(mode, filters(opts))));
@@ -99,7 +118,7 @@ export function registerRacingCommands(program: Command, { invoke, showUrl, tabl
         return operation === 'show' ? result : { entry: { public_key: result.entry.public_key, name: result.entry.name, [operation]: result.entry[operation] ?? null } };
       }));
     }
-    entries.command('compare <first-entry-key> <second-entry-key>').description('Compare real performance stats and race legs')
+    if (mode !== 'fleet-hosted') entries.command('compare <first-entry-key> <second-entry-key>').description('Compare real performance stats and race legs')
       .option('--open', 'Open the returned comparison link in your browser')
       .option('--no-browser', 'Print the URL without opening a browser')
       .action((first, second, opts, command) => action(command, async client => {
@@ -109,6 +128,7 @@ export function registerRacingCommands(program: Command, { invoke, showUrl, tabl
         return undefined;
       }));
     links(entries, '<entry-key>', (client, key) => client.racing.entry(mode, key), 'entry');
+    if (mode === 'fleet-hosted') continue;
     const ratings = group.command('ratings').description('Public standings and personal sailing ratings'); groups.push(ratings);
     const rankings = tableCommand(page(ratings.command('list').description('Read public sailor standings')), 'racing-rankings')
       .addOption(new Option('--type <type>', 'Ranking to read').choices(mode === 'multiplayer' ? ['rating', 'participation'] : ['rating', 'wins', 'streaks']).default('rating'))

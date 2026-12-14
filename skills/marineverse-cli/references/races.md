@@ -2,6 +2,23 @@
 
 Use `--json` for machine-readable results and inspect the process exit status. JSON has `schema_version`, `data`, and `meta`, or an `error` object. Help and `--version` are plain text; `version --json` supports structured update checks. Use public race keys and boat UUIDs from returned data; never guess internal database IDs.
 
+## Fleet-hosted racing and race tracks
+
+Fleet-hosted races run on MarineVerse servers and are raced in the browser. Use the signed-in sailor's account to list joinable rooms. Include full and underway races with `--all`. Check availability again before opening. Use public room keys for live races and race keys for recordings; room and export commands accept matching MarineVerse website links. Only races the sailor started are visible.
+
+```sh
+marineverse racing fleet-hosted rooms list --json
+marineverse racing fleet-hosted rooms list --all --json
+marineverse racing fleet-hosted rooms show ROOM_KEY --json
+marineverse racing fleet-hosted rooms open ROOM_KEY --no-browser --json
+marineverse racing fleet-hosted races list --json
+marineverse racing fleet-hosted races show RACE_KEY --json
+marineverse racing fleet-hosted entries show ENTRY_KEY --json
+marineverse racing fleet-hosted races export RACE_KEY --out ./race --json
+```
+
+Bots are marked with `is_bot`. Omit `--no-browser` to open the page when requested. Keep race.json and the CSV tracks private. Use the recorded start and finish states for comparisons. The gun alone does not count as a legal crossing.
+
 ## Multiplayer and Daily Race Practice
 
 Use `racing multiplayer` for multiplayer results and `racing drp` for Daily Race Practice. Public discovery and rankings need no login:

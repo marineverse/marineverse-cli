@@ -3,7 +3,7 @@ import type { Environment } from './config.js';
 import { CliError, usage } from './errors.js';
 import { request } from './http.js';
 
-export type RacingMode = 'multiplayer' | 'drp' | 'globe';
+export type RacingMode = 'multiplayer' | 'drp' | 'globe' | 'fleet-hosted';
 export interface RacingFilters { mine?: boolean; league?: string; boat?: string; page?: number; type?: string; status?: string; profile?: string; country?: string; region?: string; subregion?: string; state?: string; city?: string; date?: string; days?: number }
 export const racingViews = ['web', 'map_2d', 'map_3d', 'chart'] as const;
 // Weekday series score only races opened on that UTC day; prime_days_yearly scores prime-numbered days of the year.
@@ -46,6 +46,7 @@ const fields = new Set([
   'published_at', 'is_anchored', 'is_drifting', 'destination', 'lat', 'lng', 'remaining_nm', 'steering_mode', 'kind', 'sequence', 'duration', 'rating_boat_model', 'availability_reasons', 'change_unavailable_reason',
   'day', 'activity', 'drp', 'total_entries', 'truncated', 'opportunities', 'sessions', 'available', 'error', 'globe_participation', 'participation_basis',
   'seconds', 'thirds', 'racesFinished', 'countryCode', 'publicKey',
+  'bot_count', 'bot_skill', 'course_name', 'base_wind_speed_kts', 'race_seed', 'wind_model_version', 'is_bot', 'sample_count',
   'session_key', 'next_start', 'day_of_week', 'hour', 'minute', 'time_label', 'time_zone_label', 'next_session_label', 'promoted', 'main_session', 'volunteers', 'community_volunteers', 'as_of', 'source', 'live', 'events', 'schema_version',
 ]);
 function clean(value: any): any {
@@ -151,17 +152,17 @@ export class RacingClient {
     return { league: resource(result.league) };
   }
   async races(mode: RacingMode, filters: RacingFilters = {}) {
-    const result = await this.get(`/${mode}/races${query(filters)}`, !!filters.mine, true);
+    const result = await this.get(`/${mode}/races${query(filters)}`, !!filters.mine || mode === 'fleet-hosted', true);
     return { races: list(result.races).map(resource), ...(result.pagination !== undefined ? { pagination: clean(object(result.pagination)) } : {}) };
   }
   async race(mode: RacingMode, key: string, page?: number) {
-    const result = await this.get(`/${mode}/races/${racingKey(key)}${query({ page })}`, false, true);
+    const result = await this.get(`/${mode}/races/${racingKey(key)}${query({ page })}`, mode === 'fleet-hosted', true);
     const race = resource(result.race);
     if (race.entries !== undefined) list(race.entries);
     return { race };
   }
   async entry(mode: RacingMode, key: string) {
-    const result = await this.get(`/${mode}/entries/${racingKey(key)}`, false, true);
+    const result = await this.get(`/${mode}/entries/${racingKey(key)}`, mode === 'fleet-hosted', true);
     return { entry: resource(result.entry) };
   }
   async entries(mode: RacingMode, options: { mine?: boolean; page?: number; since?: string; race?: string }) {
