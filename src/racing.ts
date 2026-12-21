@@ -4,7 +4,7 @@ import { CliError, usage } from './errors.js';
 import { request } from './http.js';
 
 export type RacingMode = 'multiplayer' | 'drp' | 'globe' | 'fleet-hosted';
-export interface RacingFilters { mine?: boolean; league?: string; boat?: string; page?: number; type?: string; status?: string; profile?: string; country?: string; region?: string; subregion?: string; state?: string; city?: string; date?: string; days?: number }
+export interface RacingFilters { mine?: boolean; league?: string; boat?: string; simulation?: string; page?: number; type?: string; status?: string; profile?: string; country?: string; region?: string; subregion?: string; state?: string; city?: string; date?: string; days?: number }
 export const racingViews = ['web', 'map_2d', 'map_3d', 'chart'] as const;
 // Weekday series score only races opened on that UTC day; prime_days_yearly scores prime-numbered days of the year.
 export const seriesTypes = ['weekly', 'monthly', 'seasonal', 'wednesday', 'saturday', 'sunday', 'saturday_yearly', 'monday_yearly', 'prime_days_yearly'];
@@ -23,6 +23,7 @@ export function racingKey(key: string): string {
 }
 // Keep the reviewed racing DTO fields, including nested performance and dashboard sections.
 const fields = new Set([
+  'race_format', 'sailing_instructions', 'countdown_seconds',
   'public_key', 'race_public_key', 'entry_public_key', 'league_public_key', 'entry_public_keys', 'name', 'description', 'boat_model', 'simulation_mode', 'requires_sailing_pass', 'parent', 'child_leagues',
   'created_at', 'finished', 'state', 'entries_count', 'start_time', 'end_time', 'reveal_time', 'results_available', 'analytics_available', 'entries', 'other_entries', 'current_user_entry', 'just_better_entry', 'entries_pagination',
   'race_time_seconds', 'time_without_handicap_seconds', 'penalty_seconds', 'handicap', 'handicap_allowance', 'in_progress', 'dnf', 'position', 'country_code', 'profile_uuid', 'profile_image_url', 'sail_number', 'is_mine',
@@ -66,7 +67,7 @@ function resource(value: any) {
   return result;
 }
 function query(filters: RacingFilters, mode?: RacingMode, rankings = false): string {
-  const { mine, league, boat, page, type, status, profile, country, region, subregion, state, city, date, days } = filters;
+  const { mine, league, boat, simulation, page, type, status, profile, country, region, subregion, state, city, date, days } = filters;
   if (league !== undefined) racingKey(league);
   if (profile !== undefined && (profile.length > 200 || !/^[A-Za-z0-9_/-]+$/.test(profile))) usage('Use a public sailor profile key returned by MarineVerse.');
   if (boat !== undefined && !/^[A-Za-z0-9_-]{1,80}$/.test(boat)) usage('Use a boat model returned by MarineVerse.');
@@ -82,9 +83,10 @@ function query(filters: RacingFilters, mode?: RacingMode, rankings = false): str
     if (mode === 'drp' && (boat !== undefined || days !== undefined)) usage('Daily Race Practice rankings support --league and --country, with --date for rating.');
     if (date !== undefined && type !== undefined && type !== 'rating') usage('--date is available for rating rankings.');
     if (days !== undefined && type !== 'participation') usage('--days requires --type participation.');
+    if (simulation !== undefined && (mode !== 'multiplayer' || (type ?? 'rating') !== 'rating')) usage('--simulation is available for multiplayer rating rankings.');
   }
   const params = new URLSearchParams();
-  for (const [key, value] of Object.entries({ mine: mine || undefined, league, boat, page, type, status, profile, country: country?.toUpperCase(), region, subregion, state, city, date, days })) {
+  for (const [key, value] of Object.entries({ mine: mine || undefined, league, boat, simulation, page, type, status, profile, country: country?.toUpperCase(), region, subregion, state, city, date, days })) {
     if (value !== undefined) params.set(key, String(value));
   }
   return params.size ? `?${params}` : '';

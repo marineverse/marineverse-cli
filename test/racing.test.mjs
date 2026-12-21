@@ -249,6 +249,10 @@ test('personal ratings, explanations, attempts and activity preserve source date
   assert.equal(explain.data.explanation.reconciled, true);
   assert.equal(calls.at(-1).path, '/api/v3/racing/drp/rating/explain?league=league-one&date=2026-09-30');
   assert.match((await call('multiplayer', 'ratings', 'show', '--boat', 'yacht')).output, /Historical rating changes are unavailable/);
+  // Basic and Pro sim are separate multiplayer ratings
+  await call('multiplayer', 'ratings', 'show', '--boat', 'yacht', '--simulation', 'pro', '--json');
+  assert.equal(calls.at(-1).path, '/api/v3/racing/multiplayer/rating?boat=yacht&simulation=pro');
+  assert.equal((await call('multiplayer', 'ratings', 'show', '--simulation', 'arcade')).code, 2);
   const history = await call('drp', 'entries', 'list', '--mine', '--since', '2026-09-30T00:00:00+10:00', '--json');
   assert.equal(history.data.entries[0].race_time_seconds, 81.25);
   assert.equal(new URL(calls.at(-1).path, environment.apiUrl).searchParams.get('since'), '2026-09-30T00:00:00+10:00');
@@ -312,10 +316,13 @@ test('reviewed race and series projections keep qualifications, contributions an
     my_position: null, my_points: null, my_races_completed: 2, my_qualified: false, my_races_needed: 3 };
   client.auth.get = async path => path.includes('/series/') ? { series } : path.includes('/leagues/') ? { league: { public_key: 'league-one', name: 'Fixture league', latest_race: race,
     navigation: { races: '/api/v3/racing/drp/races?league=league-one', series: '/api/v3/racing/drp/series?league=league-one' } } }
-    : { race: { ...race, wind_speed_kn: 10, my_result: entry, published_at: '2026-09-30T20:00:00Z', entries: [{ ...entry, next_feature: { id: 'feature-one', kind: 'gate', name: 'Finish', sequence: 2 }, boat: { uuid: 'boat-one', is_anchored: true } }] } };
+    : { race: { ...race, wind_speed_kn: 10, race_format: 'race_start_v1', sailing_instructions: 'Start at the gun.', my_result: entry, published_at: '2026-09-30T20:00:00Z', entries: [{ ...entry, next_feature: { id: 'feature-one', kind: 'gate', name: 'Finish', sequence: 2 }, boat: { uuid: 'boat-one', is_anchored: true } }] } };
   const detail = await client.racing.race('drp', 'race-one');
   assert.equal(detail.race.my_result.public_key, 'entry-one');
   assert.equal(detail.race.wind_speed_kn, 10);
+  assert.equal(detail.race.race_format, 'race_start_v1');
+  assert.match(racingHuman(detail), /Start at the gun\./);
+  assert.match(racingHuman(detail), /START \(kn\)/);
   assert.equal(detail.race.entries[0].next_feature.id, 'feature-one');
   assert.equal(detail.race.entries[0].boat.is_anchored, true);
   assert.equal(detail.race.my_result.id, undefined);
@@ -394,6 +401,14 @@ test('racing rendering keeps league rankings primary, supports ordered columns a
     assert.equal(racingHuman({ race: legacy }), undefined);
     assert.match(human(legacy, ['name', 'position']), /BOAT\s+POS[\s\S]*Legacy boat\s+3/);
     assert.equal(racingHuman({ rating: 1200 }), undefined);
+    // Multiplayer rating standings name their boat and simulation mode; dashboard races show their mode
+    const standings = mode => racingHuman({ type: 'rating', boat_model: 'yacht', simulation_mode: mode, rankings: [{ position: 1, name: 'Fixture sailor', rating: 1544 }], pagination: { current_page: 1, total_pages: 1 } });
+    assert.match(standings('basic'), /^Yacht · Basic sim · Multiplayer ratings\n/);
+    assert.match(standings('pro'), /^Yacht · Pro sim · Multiplayer ratings\n/);
+    assert.notEqual(standings('basic'), standings('pro'));
+    assert.doesNotMatch(racingHuman(rankings), /Multiplayer ratings/);
+    const dashboard = racingHuman({ dashboard: { multiplayer: { total_races: 2, boats: [], recent_races: [{ race_name: 'Pro race', simulation_mode: 'pro', race_public_key: 'race-pro' }] } } });
+    assert.match(dashboard, /RACE\s+SIMULATION[\s\S]*Pro race\s+pro/);
     client.auth.credentials.read = async () => ({ scopes: ['sailing_cv'] });
     client.auth.get = async () => ({ race: { ...race, my_result: entry } });
     assert.match((await call('drp', 'races', 'show', 'race-one', '--columns', 'time,name')).output, /TIME \(s\)\s+SAILOR[\s\S]*81.25/);

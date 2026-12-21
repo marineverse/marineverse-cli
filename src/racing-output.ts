@@ -51,7 +51,11 @@ function racingData(data: any): boolean {
 export function racingHuman(data: any, columns?: string[]): string | undefined {
   if (!racingData(data)) return undefined;
   const selected = (kind: keyof typeof racingColumnNames, values: Column[]) => selectColumns(racingColumnNames[kind], values, columns);
-  if (Array.isArray(data.rankings)) return table(data.rankings, selected('racing-rankings', [['POSITION', row => row.position], ['SAILOR', row => row.name], ['COUNTRY', row => row.country_code],
+  // Multiplayer rating standings say which boat and simulation mode they rank
+  const rankingsHeading = data.simulation_mode
+    ? `${safe(String(data.boat_model ?? '').replace(/^./, (letter: string) => letter.toUpperCase()))} · ${data.simulation_mode === 'pro' ? 'Pro' : 'Basic'} sim · Multiplayer ratings\n`
+    : '';
+  if (Array.isArray(data.rankings)) return rankingsHeading + table(data.rankings, selected('racing-rankings', [['POSITION', row => row.position], ['SAILOR', row => row.name], ['COUNTRY', row => row.country_code],
     ['POINTS', row => row.points], ['RATING', row => row.rating], ['CHANGE', row => row.points_change], ['WINS', row => row.wins], ['RACES', row => row.races_count ?? row.unique_races_count], ['STREAK', row => row.streak]])) + (data.date ? `\nRating date: ${safe(data.date)}` : '') + pagination(data.pagination);
   if (data.day) {
     const day = data.day;
@@ -80,7 +84,7 @@ export function racingHuman(data: any, columns?: string[]): string | undefined {
   }
   if (data.rating) {
     const rating = data.rating;
-    return `${safe(rating.name)} · ${safe(rating.league?.name ?? rating.boat_model ?? 'Global rating')}\n${nested(rating)}${rating.history_available === false ? '\nHistorical rating changes are unavailable for this boat model.' : ''}`;
+    return `${safe(rating.name)} · ${safe(rating.league?.name ?? rating.boat_model ?? 'Global rating')}${rating.simulation_mode ? ` · ${safe(rating.simulation_mode)} sim` : ''}\n${nested(rating)}${rating.history_available === false ? '\nHistorical rating changes are unavailable for this boat model.' : ''}`;
   }
   if (data.explanation) {
     const { races, ...summary } = data.explanation;
@@ -103,11 +107,14 @@ export function racingHuman(data: any, columns?: string[]): string | undefined {
   if (data.race) {
     const race = data.race;
     const sections = [title(race)];
+    const results: Column[] = race.race_format === 'race_start_v1' && !columns
+      ? [...resultColumns.slice(0, 3), ['DELAY (s)', row => row.race_time_seconds], ['START (kn)', row => row.stats?.start_speed]]
+      : selected('racing-results', resultColumns);
     const { entries, entry_stats, my_result, my_attempts, links, ai_summary, ...details } = race;
     sections.push(lines(details));
-    if (entries !== undefined) sections.push(table(entries, selected('racing-results', resultColumns)) + pagination(race.entries_pagination));
-    if (my_result !== undefined) sections.push(`Your latest result\n${my_result === null ? '(unavailable)' : table([my_result], selected('racing-results', resultColumns))}`);
-    if (my_attempts !== undefined) sections.push(`Your attempts\n${table(my_attempts, selected('racing-results', resultColumns))}${pagination(race.my_attempts_pagination)}`);
+    if (entries !== undefined) sections.push(table(entries, results) + pagination(race.entries_pagination));
+    if (my_result !== undefined) sections.push(`Your latest result\n${my_result === null ? '(unavailable)' : table([my_result], results)}`);
+    if (my_attempts !== undefined) sections.push(`Your attempts\n${table(my_attempts, results)}${pagination(race.my_attempts_pagination)}`);
     if (entry_stats !== undefined) sections.push(table(entry_stats, [['SAILOR', row => row.name], ['ENTRY KEY', row => row.public_key], ['START (kn)', row => row.stats?.start_speed], ['DELAY (s)', row => row.stats?.start_delay], ['MAX (kn)', row => row.stats?.max_speed], ['FIRST MARK (s)', row => row.stats?.first_mark_time], ['FINISH (kn)', row => row.stats?.finish_line_speed]]) + pagination(race.entries_pagination));
     if (ai_summary !== undefined) sections.push(ai_summary === null ? 'No AI summary available.' : paragraphs(ai_summary));
     if (links) sections.push(lines(links));
@@ -143,7 +150,7 @@ export function racingHuman(data: any, columns?: string[]): string | undefined {
     if (dashboard.yesterday) sections.push(`Previous races · ${safe(dashboard.yesterday.wins)} wins · ${safe(dashboard.yesterday.podiums)} podiums\n${table(dashboard.yesterday.leagues ?? [], [['LEAGUE', row => row.league_name], ['RACE KEY', row => row.race_public_key], ['POSITION', row => row.position], ['TIME (s)', row => row.time ?? row.race_time], ['STREAK', row => row.streak]])}`);
     if (dashboard.rating) sections.push(`Rating\n${nested(dashboard.rating)}`);
     if (dashboard.series?.active) sections.push(`Current series\n${table(dashboard.series.active, [['SERIES', row => row.name], ['KEY', row => row.public_key], ['RACES', row => `${row.races_completed ?? '—'}/${row.races_required ?? '—'}`], ['POSITION', row => row.user_position], ['POINTS', row => row.user_points], ['QUALIFIED', row => row.is_qualified]])}`);
-    if (dashboard.multiplayer) sections.push(`Multiplayer · ${safe(dashboard.multiplayer.total_races)} races\n${table(dashboard.multiplayer.boats ?? [], [['BOAT', row => row.boat_model], ['RACES', row => row.races_count], ['RATING', row => row.rating], ['POSITION', row => row.rating_position]])}\n\nRecent multiplayer races\n${table(dashboard.multiplayer.recent_races ?? [], [['RACE', row => row.race_name], ['RACE KEY', row => row.race_public_key], ['ENTRY KEY', row => row.entry_public_key], ['TIME (s)', row => row.race_time], ['PODIUM', row => row.podium_position]])}`);
+    if (dashboard.multiplayer) sections.push(`Multiplayer · ${safe(dashboard.multiplayer.total_races)} races\n${table(dashboard.multiplayer.boats ?? [], [['BOAT', row => row.boat_model], ['SIMULATION', row => row.simulation_mode], ['RACES', row => row.races_count], ['RATING', row => row.rating], ['POSITION', row => row.rating_position]])}\n\nRecent multiplayer races\n${table(dashboard.multiplayer.recent_races ?? [], [['RACE', row => row.race_name], ['SIMULATION', row => row.simulation_mode], ['RACE KEY', row => row.race_public_key], ['ENTRY KEY', row => row.entry_public_key], ['TIME (s)', row => row.race_time], ['PODIUM', row => row.podium_position]])}`);
     if (dashboard.globe) sections.push(`Globe\n${table(dashboard.globe.boats ?? [], [['BOAT', row => row.name], ['UUID', row => row.uuid], ['LOCATION', row => row.location_name], ['RACES', row => row.races_count], ['ACTIVE RACE', row => row.active_race_public_key]])}`);
     if (dashboard.streaks) sections.push(`Streaks\n${nested(dashboard.streaks)}`);
     if (dashboard.participation) sections.push(`Participation\n${nested(dashboard.participation)}`);

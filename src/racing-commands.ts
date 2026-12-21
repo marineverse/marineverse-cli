@@ -135,12 +135,14 @@ export function registerRacingCommands(program: Command, { invoke, showUrl, tabl
       .option('--country <code>', 'Two-letter country code')
       .option('--region <name>', 'Geographic region, such as Oceania').option('--subregion <name>', 'Geographic subregion')
       .option('--state <code>', 'State or province code').option('--city <name>', 'City');
-    if (mode === 'multiplayer') rankings.option('--boat <model>', 'Boat model').option('--days <count>', 'Participation in the last 0–3650 days (0 means all time)');
+    if (mode === 'multiplayer') rankings.option('--boat <model>', 'Boat model').option('--days <count>', 'Participation in the last 0–3650 days (0 means all time)')
+      .addOption(new Option('--simulation <mode>', 'Basic or Pro sim rating (default basic)').choices(['basic', 'pro']));
     else rankings.option('--league <league-key>', 'League rating').option('--date <date>', 'Rating date in YYYY-MM-DD format');
     rankings.action((opts, command) => action(command, client => client.racing.rankings(mode, filters(opts))));
     const showRating = ratings.command('show').description('Read your rating or a public sailor’s rating')
       .option('--profile <profile-key>', 'Read a public sailor instead of your account');
-    if (mode === 'multiplayer') showRating.option('--boat <model>', 'Boat model (default yacht)');
+    if (mode === 'multiplayer') showRating.option('--boat <model>', 'Boat model (default yacht)')
+      .addOption(new Option('--simulation <mode>', 'Basic or Pro sim rating (default basic)').choices(['basic', 'pro']));
     else showRating.option('--league <league-key>', 'League rating (default global)').option('--date <date>', 'Exact rating date in YYYY-MM-DD format');
     showRating.action((opts, command) => action(command, client => client.racing.rating(mode, filters(opts))));
     if (mode === 'drp') ratings.command('explain').description('Explain the race contributions behind a daily rating change')
