@@ -85,7 +85,7 @@ export async function confirmDeviceLogin(): Promise<boolean> {
   return /^y(es)?$/i.test(await ask('Browser login did not reach this computer. Try device code login instead? [y/N]: ') ?? '');
 }
 
-const LOGIN_SCOPE = 'public globe_read globe_write sailing_cv kb_read ai_ask feedback_read feedback_write clubs_read clubs_write';
+const LOGIN_SCOPE = 'public globe_read globe_write sailing_cv kb_read ai_ask feedback_read feedback_write clubs_read clubs_write globe_map_write';
 const DEVICE_CODE_GRANT = 'urn:ietf:params:oauth:grant-type:device_code';
 
 // RFC 8628 section 3.2. Only the verification URL and short user code are ever shown.

@@ -484,6 +484,40 @@ A destination is any point in signed decimal degrees; it stays until you clear i
 
 `marineverse login` is also available as a shortcut for `marineverse auth login`, with the same options.
 
+## Globe map editor
+
+Correct seamarks, ports and open water on the Globe map, in the areas you are allowed to edit. To become an editor, ask in the #globe-beta channel on [Discord](https://discord.gg/marineverse).
+
+```sh
+marineverse login
+marineverse globe map editor status                 # what you may edit, where, and the limits
+marineverse globe map editor export --near 50.80,-0.82 --range 2 --out chichester.geojson
+marineverse globe map editor export --near -36.84,174.76 --range 5 --only marks,ports --out marks.geojson
+marineverse globe map editor find-water --near 50.80,-0.82 --range 2 --simplify 3 --out water.geojson
+marineverse globe map editor preview marks.geojson  # changes nothing
+marineverse globe map editor apply marks.geojson --reason "2026 harbour guide, page 12"
+marineverse globe map editor submit water.geojson --reason "I berth here"  # for review
+marineverse globe map editor edits list
+marineverse globe map editor edits show EDIT
+marineverse globe map editor edits withdraw EDIT
+marineverse globe map editor edits undo EDIT
+marineverse globe map editor open                   # the website's editor
+```
+
+`--near` is latitude,longitude and `--range` is in km, at most 12.5. `export` saves GeoJSON with marks, ports and land; edit it by hand, with a script or with an agent. The [map editor reference](skills/marineverse-cli/references/map-editor.md) describes the file. One file can hold marks, ports and open water; land is only for reference. `find-water` reads OpenStreetMap and needs no login. In GeoJSON from other tools, every polygon is taken as open water.
+
+`preview` shows what would change and exits with an error when something is wrong. `apply` and `submit` run it first, then send the changes with your `--reason`: how you know. `apply` needs permission to apply; otherwise use `submit`, and an admin checks it. Edits are carried out in the background and everyone sees them after 12–24 hours. If a command gets no clear answer (`NO_ANSWER`), run exactly the same command again: it finds out whether the edit arrived before sending anything.
+
+Operators: follow this order before publishing this CLI version. Login asks for `globe_map_write`, and until the CLI application itself has that scope, every new login with this version is refused.
+
+1. Deploy the server with the v3 map editor API and the scope.
+2. Deploy the website with its consent text.
+3. Run `bin/rails marineverse_cli:register` in production. This is the decisive step: it adds the scope to the existing CLI application. Don't run an older copy of the task afterwards, as that takes the scope away again.
+4. With the unpublished CLI, try both `marineverse login --browser` and `marineverse login --device-auth`.
+5. Publish.
+
+Existing users run `marineverse login` again to edit the map; other commands keep working with their old session.
+
 ## Settings and credentials
 
 The built-in production environment uses `https://api.marineverse.com`, `https://www.marineverse.com`, and the public MarineVerse CLI OAuth client ID. No client secret is needed. To try production explicitly without changing your selected local environment:

@@ -10,6 +10,7 @@ import { bundledSkill, manageSkill, type SkillAction } from './skills.js';
 import { feedbackFilters, feedbackSorts, roadmapFilters } from './feedback.js';
 import { marineverseLinks } from './links.js';
 import { registerRacingCommands } from './racing-commands.js';
+import { registerMapEditorCommands } from './map-editor-commands.js';
 
 export interface Services {
   client: (environment: Environment) => MarineVerseClient;
@@ -307,7 +308,7 @@ function registerFeatureCommands(program: Command, services: Services): void {
         services.stdout(command.optsWithGlobals().json ? `${JSON.stringify({ schema_version: 1, data: result, meta: {} })}\n` : `${human(result)}\n`);
       });
   }
-  const globe = program.command('globe').description('Browse races and control your Globe boats');
+  const globe = program.command('globe').description('Browse races, control your Globe boats and correct the map');
   const races = globe.command('races').description('Public races; no login needed');
   browserCommand(races, 'open [race-key]', 'Open a race or the race list on the website', key => key ? `/globe/races/${key}` : '/globe/races');
   tableCommand(races.command('list'), 'races').description('Registration-open, active, and latest ten finished races').action(execute(client => client.races()));
@@ -422,6 +423,7 @@ function registerFeatureCommands(program: Command, services: Services): void {
     boats.command(`${name} <boat-uuid>`).description(remove ? 'Stop following a boat' : 'Follow a public boat (private boats: use the owner’s invite link on the website)')
       .action((uuid, _opts, command) => invoke(command, client => client.followBoat(uuid, remove)));
   }
+  registerMapEditorCommands(globe, { invoke, browserCommand, stdout: services.stdout, stderr: services.stderr });
   for (const group of [program, config, auth, discord, profile, progress, stats, skills, globe, races, boats, kb, ai, content, terms, sailingClub, clubs, feedback, feedbackBoards, feedbackPosts, feedbackComments]) {
     group.action(() => { group.outputHelp(); });
     group.helpCommand(true);
@@ -454,7 +456,7 @@ export async function run(argv: string[], services: Services = defaults, applica
         ? new CliError('FILESYSTEM_ERROR', `A local file operation failed (${errno(error)}${typeof syscall === 'string' && /^[a-z]+$/.test(syscall) ? ` during ${syscall}` : ''}). Check permissions under ${configDir()}.`, 2)
         : new CliError('INTERNAL_ERROR', 'Operation failed. Check your configuration and credential store.');
     const message = application.name ? failure.message.replace(/\bmarineverse (?=login\b|auth\b)/g, `${application.name} `) : failure.message;
-    if (argv.includes('--json')) services.stdout(`${JSON.stringify({ schema_version: 1, error: { code: failure.code, message, retry_after_seconds: failure.retryAfterSeconds, diagnostics: failure.diagnostics, limit: failure.limit } })}\n`);
+    if (argv.includes('--json')) services.stdout(`${JSON.stringify({ schema_version: 1, error: { code: failure.code, message, retry_after_seconds: failure.retryAfterSeconds, diagnostics: failure.diagnostics, limit: failure.limit, problems: failure.problems } })}\n`);
     else services.stderr(`${failure.code}: ${safe(message)}${failure.diagnostics ? ` (${failure.diagnostics.cause}; ${failure.diagnostics.stage}; ${failure.diagnostics.elapsed_ms}ms; ${failure.diagnostics.attempts} attempts${failure.diagnostics.request_id ? `; request ${failure.diagnostics.request_id}` : ''})` : ''}\n`);
     return failure.exitCode;
   }

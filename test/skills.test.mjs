@@ -79,6 +79,22 @@ test('legacy managed single-file skills upgrade with references', async () => {
   });
 });
 
+test('a managed skill from a release with fewer references updates', async () => {
+  await isolated(async paths => {
+    const { path } = await manageSkill('install', 'codex', 'project', paths);
+    const marker = join(path, '.marineverse-skill.json');
+    const manifest = JSON.parse(await readFile(marker, 'utf8'));
+    delete manifest.files['references/map-editor.md'];
+    await rm(join(path, 'references', 'map-editor.md'));
+    await writeFile(marker, JSON.stringify(manifest));
+    assert.equal((await manageSkill('update', 'codex', 'project', paths)).status, 'updated');
+    assert.match(await readFile(join(path, 'references', 'map-editor.md'), 'utf8'), /globe map editor/);
+    // A file the manifest doesn't name is the user's own
+    await writeFile(marker, JSON.stringify(manifest));
+    await assert.rejects(manageSkill('update', 'codex', 'project', paths), { code: 'SKILL_CONFLICT' });
+  });
+});
+
 test('busy installer preserves another operation and leaves its lock alone', async () => {
   await isolated(async paths => {
     const parent = join(paths.home, '.agents', 'skills');

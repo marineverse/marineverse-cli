@@ -11,7 +11,7 @@ export type SkillScope = 'user' | 'project';
 export type SkillAction = 'install' | 'update' | 'uninstall';
 const marker = '.marineverse-skill.json';
 const names = ['SKILL.md', 'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES'];
-const references = ['setup', 'public-content', 'races', 'account', 'boat-controls', 'feedback', 'limits', 'clubs'].map(name => `references/${name}.md`);
+const references = ['setup', 'public-content', 'races', 'account', 'boat-controls', 'feedback', 'limits', 'clubs', 'map-editor'].map(name => `references/${name}.md`);
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 const packageRoot = fileURLToPath(new URL('../', import.meta.url));
 
@@ -31,7 +31,9 @@ async function assertManaged(directory: string): Promise<void> {
     const manifest = JSON.parse(await readFile(join(directory, marker), 'utf8'));
     if (manifest.owner !== '@marineverse/cli' || manifest.schema_version !== 1) throw conflict();
     const managed = Object.keys(manifest.files ?? {});
-    const expected = managed.some(name => name.startsWith('references/')) ? [...names, ...references] : names;
+    // An older release installed fewer references; its manifest names them.
+    const installed = references.filter(name => managed.includes(name));
+    const expected = [...names, ...installed];
     if (managed.length !== expected.length || managed.some(name => !expected.includes(name))) throw conflict();
     const entries = await readdir(directory);
     const top = [...names, marker, ...(expected.length > names.length ? ['references'] : [])];
@@ -39,7 +41,7 @@ async function assertManaged(directory: string): Promise<void> {
     if (expected.length > names.length) {
       if (!(await lstat(join(directory, 'references'))).isDirectory()) throw conflict();
       const entries = await readdir(join(directory, 'references'));
-      if (entries.length !== references.length || entries.some(name => !references.includes(`references/${name}`))) throw conflict();
+      if (entries.length !== installed.length || entries.some(name => !installed.includes(`references/${name}`))) throw conflict();
     }
     for (const name of expected) {
       if (!(await lstat(join(directory, name))).isFile()) throw conflict();

@@ -1,6 +1,7 @@
 import { usage } from './errors.js';
 import { exportHuman } from './fleet-hosted-export.js';
 import { racingHuman, racingColumnNames } from './racing-output.js';
+import { mapEditorHuman } from './map-editor-output.js';
 import { safe, table } from './format.js';
 export { safe } from './format.js';
 const raceColumns: [string, (row: any) => unknown][] = [['RACE KEY', r => r.publicKey], ['NAME', r => r.name], ['STATE', r => r.state], ['START (UTC)', r => r.startTime]];
@@ -75,6 +76,8 @@ function richText(value: any, source: string): string {
 export function human(data: any, columns?: string[]): string {
   const exported = exportHuman(data);
   if (exported !== undefined) return exported;
+  const map = mapEditorHuman(data);
+  if (map !== undefined) return map;
   if (data.rooms || data.room) {
     const rooms = data.rooms ?? [data.room];
     if (!rooms.length) return 'No matching fleet-hosted races.';

@@ -1,6 +1,6 @@
 ---
 name: marineverse-cli
-description: Install and use the MarineVerse CLI for racing results and performance, sailing clubs, public content, Globe boats, account progress, feedback, and sailing guidance.
+description: Install and use the MarineVerse CLI for racing results and performance, sailing clubs, public content, Globe boats, Globe map corrections, account progress, feedback, and sailing guidance.
 license: Apache-2.0
 ---
 
@@ -25,6 +25,7 @@ Read only the reference needed for the task:
 - Multiplayer, fleet-hosted, Daily Race Practice and Globe races, entry performance, comparisons, and boat profiles: [racing and profiles](references/races.md).
 - Profile, lessons and lifetime distance: [account data](references/account.md).
 - Requested heading, sails, motor, anchor, steering, destination, logbook entry or rename: [boat controls](references/boat-controls.md).
+- Correct seamarks, ports and open water on the Globe map: export, edit, preview, show the sailor the changes, apply only after they agree: [map editor](references/map-editor.md).
 - Roadmap, posts, comments and votes: [feedback](references/feedback.md).
 - Knowledge base, AI and failures: [limits](references/limits.md).
 

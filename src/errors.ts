@@ -8,6 +8,8 @@ export type RequestDiagnostics = {
 };
 
 export class CliError extends Error {
+  // The map editor names each problem, with its place in the file
+  problems?: { code: string; detail?: any; index?: number; message?: string }[];
   constructor(public code: string, message: string, public exitCode = 7, public retryAfterSeconds?: number, public oauthError?: string,
     public diagnostics?: RequestDiagnostics, public limit?: number) {
     super(message);

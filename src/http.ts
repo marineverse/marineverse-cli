@@ -104,12 +104,14 @@ export async function request(url: string, options: RequestInit = {}, timeoutMs 
       if (!response.ok) {
         const codes: Record<number, [string, number]> = { 400: ['VALIDATION_ERROR', 6], 401: ['AUTH_REQUIRED', 3], 403: ['FORBIDDEN', 4], 404: ['NOT_FOUND', 5], 410: ['ACCOUNT_DELETED', 3], 422: ['VALIDATION_ERROR', 6], 429: ['RATE_LIMITED', 7] };
         const [code, exit] = codes[response.status] || ['API_ERROR', 7];
-        const detail = Array.isArray(body?.errors) ? body.errors.join('; ') : body?.error_description || body?.error;
+        // The map editor answers with objects, { code, detail, index }; map-editor-output.ts has the words.
+        const problems = Array.isArray(body?.errors) && body.errors.every((entry: any) => typeof entry?.code === 'string') ? body.errors : undefined;
+        const detail = Array.isArray(body?.errors) ? (problems ? problems.map((entry: any) => entry.code) : body.errors).join('; ') : body?.error_description || body?.error;
         const message = typeof detail === 'string' ? detail : `API returned HTTP ${response.status}.`;
-        throw new CliError(code, `${message}${retryAfter !== undefined ? ` Retry after ${retryAfter} seconds.` : ''}`, exit, retryAfter,
+        throw Object.assign(new CliError(code, `${message}${retryAfter !== undefined ? ` Retry after ${retryAfter} seconds.` : ''}`, exit, retryAfter,
           typeof body?.error === 'string' ? body.error : undefined, diagnostics(`HTTP_${response.status}`),
           // The logbook's 429 names its daily entry limit.
-          response.status === 429 && typeof body?.limit === 'number' ? body.limit : undefined);
+          response.status === 429 && typeof body?.limit === 'number' ? body.limit : undefined), { problems });
       }
       return body;
     } catch (error) {
