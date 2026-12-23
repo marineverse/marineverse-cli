@@ -562,7 +562,7 @@ test('an undo that is refused or only partly done is explained as an undo', asyn
   submissions.set(uuid, { ...saved({ submission_uuid: uuid, apply: true, reason: 'x' }), state: 'partly_applied', can_undo: true,
     items: [{ ...item, state: 'undone', failure_code: null }, { ...item, title: 'Hook', state: 'undoing', failure_code: null }, { ...item, layer: 'port', title: 'Wick', state: 'applied', failure_code: 'changed_since' }] });
   const { stdout } = await editor('edits', 'show', uuid);
-  assert.match(stdout, /a mark +Change +Undone\n[\s\S]*Hook +Change +Being undone\n[\s\S]*Wick +Change +Applied +Not undone: Someone changed this since/);
+  assert.match(stdout, /a mark +Change +Undone +[\da-f-]{36}\n[\s\S]*Hook +Change +Being undone +[\da-f-]{36}\n[\s\S]*Wick +Change +Applied +Not undone: Someone changed this since/);
   answers[`map-edits/${uuid}/undo`] = [403, { errors: [{ code: 'cannot_apply' }] }];
   const refused = await editor('edits', 'undo', uuid);
   assert.equal(refused.code, 4);

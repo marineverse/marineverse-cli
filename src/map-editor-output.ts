@@ -152,7 +152,7 @@ function submissionText({ submission, already_sent }: any): string {
     ...(submission.review_note ? [`Admin: ${safe(submission.review_note)}`] : []),
     ...(submission.failure_code && !submission.items ? [`Note: ${failure(submission)}`] : []),
     ...(submission.items ? ['', table(submission.items, [['KIND', item => layerName(item.layer)], ['NAME', itemName], ['CHANGE', item => operations[item.operation] ?? item.operation],
-      ['STATE', item => stateText(item.state)], ['NOTE', failure]])] : [`See how it goes: ${editCommand('show', uuid)}`]),
+      ['STATE', item => stateText(item.state)], ['NOTE', failure], ['UUID', item => item.id]])] : [`See how it goes: ${editCommand('show', uuid)}`]),
     ...(submission.can_undo ? [`Undo it: ${editCommand('undo', uuid)}`] : []),
     ...(submission.can_withdraw ? [`Take it back: ${editCommand('withdraw', uuid)}`] : []),
   ].join('\n');
@@ -189,7 +189,7 @@ export function mapEditorHuman(data: any): string | undefined {
       'Keep only the areas you want to open, then preview the file.'].join('\n');
   }
   if (data.submission) return submissionText(data);
-  if (data.submissions) return `${table(data.submissions, [['EDIT', s => s.submission_uuid], ['STATE', s => stateText(s.state)], ['WHAT', s => title(s.title)], ['SENT (UTC)', s => s.created_at],
-    ['CAN UNDO', s => s.can_undo ? 'yes' : 'no'], ['CAN WITHDRAW', s => s.can_withdraw ? 'yes' : 'no'], ['NOTE', failure]])}\nPage ${safe(data.page)} of ${safe(data.pages)}`;
+  if (data.submissions) return `${table(data.submissions, [['STATE', s => stateText(s.state)], ['WHAT', s => title(s.title)], ['SENT (UTC)', s => s.created_at],
+    ['CAN UNDO', s => s.can_undo ? 'yes' : 'no'], ['CAN WITHDRAW', s => s.can_withdraw ? 'yes' : 'no'], ['NOTE', failure], ['UUID', s => s.submission_uuid]])}\nPage ${safe(data.page)} of ${safe(data.pages)}`;
   if (data.preview) return previewText(data.preview, data.sending ? Infinity : shown);
 }

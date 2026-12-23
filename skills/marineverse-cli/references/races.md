@@ -38,6 +38,7 @@ marineverse racing drp races show RACE_KEY --json
 marineverse racing drp races leaderboard RACE_KEY --json
 marineverse racing drp races summary RACE_KEY --json
 marineverse racing drp races stats RACE_KEY --json
+marineverse racing drp races export RACE_KEY --out ./race --json
 marineverse racing drp entries show ENTRY_KEY --json
 marineverse racing drp entries legs ENTRY_KEY --json
 marineverse racing drp entries compare ENTRY_KEY OTHER_ENTRY_KEY --json
@@ -46,6 +47,8 @@ marineverse racing drp series leaderboard SERIES_KEY --json
 ```
 
 The race and entry commands also work under `racing multiplayer`. Entry `stats` and `maneuvers` read those performance sections. Comparisons return real stats, differences, legs and a visual comparison link, not a stored AI comparison. Race details return an existing AI summary when visible; null means no summary is available. Reads never generate AI text. Preserve server ranking order, points, penalties and handicaps. `race_time_seconds` and numeric leg start/end timestamps are seconds; speeds are knots; recorded leg `distance_traveled` is meters. Preserve missing values rather than guessing zeros.
+
+`races export` saves race.json and a CSV track for each ranked entry with a recording, across all result pages. Entries without a recording stay in race.json without a `file`. Use a new or empty directory. `REPLAY_UNAVAILABLE` means the daily race's replays are not open, also for the sailor's own entry. Wait for its `reveal_time`; when that is null, the race cannot be exported. `dns` marks a multiplayer sailor who did not start.
 
 DRP rankings accept `--type rating|wins|streaks`, `--country AU`, and `--date YYYY-MM-DD` for rating. Multiplayer rankings accept `--type rating|participation`, `--boat`, `--country`, and `--days 30` for recent participation. Both support region, subregion, state and city filters. Race lists, series lists and rankings accept `--page`; read additional pages only when needed. `multiplayer schedule` reads the server-owned community schedule from the MarineVerse API. Preserve returned next UTC starts, volunteers and each IANA `time_zone` when converting to the sailor's time zone.
 

@@ -20,14 +20,14 @@ const inheritedEnvironment = Object.fromEntries(Object.entries(process.env).filt
 const originalFetch = globalThis.fetch;
 
 let server, directory, environment, requests, currentBoat, refreshCount, failRead, failure, sailingData, deviceStart, devicePolls, revokeStatuses, boatSnapshot;
-const race = { publicKey: 'race-key', name: 'Test Race', state: 'active', entries: [{ publicKey: 'entry-key', position: 1,
-  boat: { uuid: 'boat-key', name: 'Boat', heading: 90, id: 999 }, owner: { name: 'Owner', uuid: 'owner-key', id: 123 }, penaltySeconds: 30 }],
+const race = { publicKey: '4ace4ace-0000-4000-8000-000000000001', name: 'Test Race', state: 'active', entries: [{ publicKey: 'entry-key', position: 1,
+  boat: { uuid: 'b0a7b0a7-0000-4000-8000-000000000001', name: 'Boat', heading: 90, id: 999 }, owner: { name: 'Owner', uuid: 'owner-key', id: 123 }, penaltySeconds: 30 }],
   entriesPagination: { current_page: 1, per_page: 25, total_entries: 1, total_pages: 1 } };
 const raceEntry = { ...race.entries[0], state: 'finished', raceTimeSeconds: 3600, isMine: false, earlyStartAt: null,
   passages: [{ featureId: 'gate-1', kind: 'gate', name: 'Start gate', passedAt: '2026-12-01T10:05:00Z', crossingPoint: { lat: -36.8, lng: 174.7 }, manual: false }],
   keyPoints: [{ kind: 'gun', name: null, at: '2026-12-01T10:00:00Z', lat: -36.84, lng: 174.76 }],
   logbook: [{ id: 'race-log-uuid', recordedAt: '2026-12-01T10:00:00Z', comment: 'Gun', readings: { lat: -36.84, lng: 174.76 } }],
-  mapBoat: { uuid: 'boat-key', tracks: [[174.76, -36.84]] } };
+  mapBoat: { uuid: 'b0a7b0a7-0000-4000-8000-000000000001', tracks: [[174.76, -36.84]] } };
 const feedbackPost = { uuid: 'post-uuid', slug: 'better-docking', board_slug: 'sailing', title: 'Better docking', description: 'More practice.\n\nIn strong wind.',
   status: 'planned', vote_count: 2, comment_count: 1, upvoted_by_me: true, id: 99,
   author: { name: 'Test Sailor', uuid: 'profile-uuid', email: 'private@example.test', id: 88 },
@@ -99,30 +99,30 @@ before(async () => {
     if (req.url === '/api/v3/knowledge_base/00000000-0000-4000-8000-000000000001') return send(200, { article: { uuid: '00000000-0000-4000-8000-000000000001', title: 'Reefing', content: 'Reduce sail.\n\nKeep control.', id: 99 } });
     if (req.url === '/api/v3/ai/ask') return send(200, { answer: 'Ease the sheet.\nThen reef.', interaction_uuid: '00000000-0000-4000-8000-000000000002', tokens: { consumed: 20, remaining: 73 }, user_id: 99 });
     if (req.url === '/api/v2/globe/races') return send(200, { registration_open_races: [], active_races: [race], finished_races: [] });
-    if (new URL(req.url, 'http://localhost').pathname === '/api/v2/globe/races/race-key') return send(200, { race });
-    if (req.url === '/api/v2/globe/races/race-key/entries/entry-key') return send(200, { entry: raceEntry });
-    if (req.url === '/api/v2/globe/boats/boat-key/profile') return send(200, { boat: currentBoat, races: { active: [{ ...race, entryPublicKey: 'entry-key' }], past: [] }, ...boatSnapshot });
+    if (new URL(req.url, 'http://localhost').pathname === '/api/v2/globe/races/4ace4ace-0000-4000-8000-000000000001') return send(200, { race });
+    if (req.url === '/api/v2/globe/races/4ace4ace-0000-4000-8000-000000000001/entries/entry-key') return send(200, { entry: raceEntry });
+    if (req.url === '/api/v2/globe/boats/b0a7b0a7-0000-4000-8000-000000000001/profile') return send(200, { boat: currentBoat, races: { active: [{ ...race, entryPublicKey: 'entry-key' }], past: [] }, ...boatSnapshot });
     if (req.url === '/api/v3/globe_boats') return send(200, { boats: [currentBoat] });
-    if (req.url.startsWith('/api/v3/globe_boats/boat-key/history?')) {
+    if (req.url.startsWith('/api/v3/globe_boats/b0a7b0a7-0000-4000-8000-000000000001/history?')) {
       const query = new URL(req.url, 'http://localhost').searchParams;
-      return send(200, { uuid: 'boat-key', type: query.get('type'), ...boatSnapshot.history?.[query.get('cursor') ?? 'first'] });
+      return send(200, { uuid: 'b0a7b0a7-0000-4000-8000-000000000001', type: query.get('type'), ...boatSnapshot.history?.[query.get('cursor') ?? 'first'] });
     }
     if (req.url === '/api/v3/globe_boats?include=weather') return send(200, { boats: [{ ...currentBoat, weather_now: boatSnapshot.weather_now ?? null }], weather_units: { wind_speed_10m: 'kn' } });
     if (req.url === '/api/v3/globe_boats/followed') return send(200, { boats: [followedBoat] });
-    if (req.url === '/api/v3/globe_boats/private-boat/follow') return send(422, { error: 'This owner’s boats are private. Use the owner’s invite link on the website to follow it.' });
-    if (req.url === '/api/v3/globe_boats/boat-key/follow') return send(200, { boat: { uuid: 'boat-key', name: 'Boat', is_followed: req.method === 'POST', id: 999 } });
-    if (req.url.startsWith('/api/v3/globe_boats/boat-key/logbook')) {
+    if (req.url === '/api/v3/globe_boats/b0a7b0a7-0000-4000-8000-00000000000f/follow') return send(422, { error: 'This owner’s boats are private. Use the owner’s invite link on the website to follow it.' });
+    if (req.url === '/api/v3/globe_boats/b0a7b0a7-0000-4000-8000-000000000001/follow') return send(200, { boat: { uuid: 'b0a7b0a7-0000-4000-8000-000000000001', name: 'Boat', is_followed: req.method === 'POST', id: 999 } });
+    if (req.url.startsWith('/api/v3/globe_boats/b0a7b0a7-0000-4000-8000-000000000001/logbook')) {
       if (req.method === 'GET') return send(200, { entries: [logEntry], pagination: { current_page: 1, per_page: 100, total_pages: 1, total_entries: 1 } });
       if (boatSnapshot.logbookLimit) return send(429, { error: 'Logbook entry limit reached for the last 24 hours', limit: 24 });
       return send(201, { entry: { ...logEntry, comment: JSON.parse(body).comment ?? null } });
     }
-    if (req.url === '/api/v3/globe_boats/boat-key/anchor') {
+    if (req.url === '/api/v3/globe_boats/b0a7b0a7-0000-4000-8000-000000000001/anchor') {
       const rode_m = JSON.parse(body).rode_m;
       if (rode_m === 0) currentBoat.anchor = null;
       else currentBoat.anchor = { latitude: 1, longitude: 2, depth_m: 4.25, ...currentBoat.anchor, rode_m };
       return send(200, { boat: currentBoat });
     }
-    if (req.url === '/api/v3/globe_boats/boat-key') {
+    if (req.url === '/api/v3/globe_boats/b0a7b0a7-0000-4000-8000-000000000001') {
       if (req.method === 'PATCH') {
         Object.assign(currentBoat, JSON.parse(body).boat);
         currentBoat.is_drifting = !currentBoat.anchor && currentBoat.mainsail_hoist < 0.05 && currentBoat.jib_hoist < 0.05 && !currentBoat.motor_on;
@@ -138,7 +138,7 @@ before(async () => {
   environment = await setEnvironment('test', origin, origin, 'test-client');
 });
 beforeEach(() => {
-  requests = []; currentBoat = { uuid: 'boat-key', name: 'Boat', heading: 90, mainsail_hoist: 1, jib_hoist: 0.6, is_anchored: false, id: 999 }; refreshCount = 0; failRead = false; failure = undefined;
+  requests = []; currentBoat = { uuid: 'b0a7b0a7-0000-4000-8000-000000000001', name: 'Boat', heading: 90, mainsail_hoist: 1, jib_hoist: 0.6, is_anchored: false, id: 999 }; refreshCount = 0; failRead = false; failure = undefined;
   deviceStart = undefined; devicePolls = []; revokeStatuses = []; boatSnapshot = {};
   sailingData = { uuid: 'user-key', display_name: 'Test Sailor', id: 42, next_step: 'Try a race', finished_race: false,
     boat_stats: { yacht: { total_distance_nm: 12.34567, total_time_minutes: '90.12345', id: 99 }, dinghy: { total_distance_nm: 0, total_time_minutes: 0 } },
@@ -252,8 +252,8 @@ test('feedback validates before network access, requires normal login, and expos
   await new Auth(environment).credentials.remove();
   assert.equal((await cli('feedback', 'roadmap', '--filter', 'mine')).code, 3);
   for (const args of [[], ['boards'], ['posts'], ['comments']]) assert.equal((await cli('feedback', ...args)).code, 0);
-  const opened = await cli('feedback', 'posts', 'open', 'sailing', 'better-docking', '--no-browser', '--json');
-  assert.equal(opened.json().data.url, `${environment.webUrl}/feedback/sailing/better-docking`);
+  const opened = await cli('feedback', 'posts', 'open', 'sailing-club', 'better-docking', '--no-browser', '--json');
+  assert.equal(opened.json().data.url, `${environment.webUrl}/feedback/sailing-club/better-docking`);
   assert.equal(requests.length, 0);
 });
 
@@ -310,7 +310,7 @@ test('help and version work offline', async () => {
   assert.equal(bare.code, 0);
   assert.match(bare.stdout, /Usage: marineverse/);
   assert.equal(bare.stderr, '');
-  for (const args of [['help'], ['help', 'globe'], ['globe'], ['globe', 'races'], ['globe', 'boats'], ['globe', 'help', 'boats'], ['auth'], ['config'], ['skills'], ['profile'], ['progress'], ['stats'], ['sailing-club'], ['groups'], ['clubs']]) {
+  for (const args of [['help'], ['help', 'globe'], ['globe'], ['globe', 'races'], ['globe', 'boats'], ['globe', 'help', 'boats'], ['auth'], ['config'], ['skills'], ['profile'], ['progress'], ['stats'], ['sailing-club'], ['groups'], ['clubs', '--help']]) {
     const group = await cli(...args);
     assert.equal(group.code, 0, args.join(' '));
     assert.match(group.stdout, /Usage: marineverse/);
@@ -532,9 +532,9 @@ test('config commands save origins, show their location, and switch named enviro
 test('browser commands use the configured website without API calls or credentials', async () => {
   const opened = [];
   for (const [args, path] of [
-    [['boats', 'open', 'boat-key'], '/globe/boats-profiles/boat-key'],
-    [['boats', 'view-3d', 'boat-key'], '/globe/boats-profiles/boat-key/3d'],
-    [['races', 'open', 'race-key'], '/globe/races/race-key'],
+    [['boats', 'open', 'b0a7b0a7-0000-4000-8000-000000000001'], '/globe/boats-profiles/b0a7b0a7-0000-4000-8000-000000000001'],
+    [['boats', 'view-3d', 'b0a7b0a7-0000-4000-8000-000000000001'], '/globe/boats-profiles/b0a7b0a7-0000-4000-8000-000000000001/3d'],
+    [['races', 'open', '4ace4ace-0000-4000-8000-000000000001'], '/globe/races/4ace4ace-0000-4000-8000-000000000001'],
     [['races', 'open'], '/globe/races'],
   ]) {
     let stdout = '';
@@ -559,17 +559,17 @@ test('browser commands use the configured website without API calls or credentia
 });
 test('browser launch failures retain a usable URL', async () => {
   let stdout = '';
-  const code = await run(['node', 'marineverse', '--json', 'globe', 'boats', 'view-3d', 'boat-key'], {
+  const code = await run(['node', 'marineverse', '--json', 'globe', 'boats', 'view-3d', 'b0a7b0a7-0000-4000-8000-000000000001'], {
     client: () => { throw new Error('Unexpected API client'); }, stdout: s => stdout += s, stderr: assert.fail,
     openBrowser: async () => { throw new Error('No desktop'); },
   });
   assert.equal(code, 7);
   assert.equal(JSON.parse(stdout).error.code, 'BROWSER_ERROR');
-  assert.ok(JSON.parse(stdout).error.message.includes(`${environment.webUrl}/globe/boats-profiles/boat-key/3d`));
+  assert.ok(JSON.parse(stdout).error.message.includes(`${environment.webUrl}/globe/boats-profiles/b0a7b0a7-0000-4000-8000-000000000001/3d`));
 });
 test('anonymous race, leaderboard and profile commands never send stored credentials or expose internal IDs', async () => {
   await signedIn();
-  for (const args of [['races', 'list'], ['races', 'show', 'race-key'], ['races', 'leaderboard', 'race-key'], ['boats', 'profile', 'boat-key']]) {
+  for (const args of [['races', 'list'], ['races', 'show', '4ace4ace-0000-4000-8000-000000000001'], ['races', 'leaderboard', '4ace4ace-0000-4000-8000-000000000001'], ['boats', 'profile', 'b0a7b0a7-0000-4000-8000-000000000001']]) {
     const result = await cli('--json', 'globe', ...args);
     assert.equal(result.code, 0, result.stdout);
     assert.equal(result.json().schema_version, 1);
@@ -578,40 +578,40 @@ test('anonymous race, leaderboard and profile commands never send stored credent
   assert.ok(requests.every(r => !r.authorization));
 });
 test('leaderboard preserves server rank and penalty', async () => {
-  const result = (await cli('--json', 'globe', 'races', 'leaderboard', 'race-key')).json();
+  const result = (await cli('--json', 'globe', 'races', 'leaderboard', '4ace4ace-0000-4000-8000-000000000001')).json();
   assert.equal(result.data.entries[0].position, 1);
   assert.equal(result.data.entries[0].penaltySeconds, 30);
   assert.equal(result.data.entries[0].publicKey, 'entry-key');
 });
 test('race entry reads one public entry with passages, key points, early start and race logbook', async () => {
   await signedIn();
-  const result = await cli('--json', 'globe', 'races', 'entry', 'race-key', 'entry-key');
+  const result = await cli('--json', 'globe', 'races', 'entry', '4ace4ace-0000-4000-8000-000000000001', 'entry-key');
   assert.equal(result.code, 0, result.stdout);
-  assert.deepEqual(requests.map(r => [r.method, r.path, r.authorization]), [['GET', '/api/v2/globe/races/race-key/entries/entry-key', undefined]]);
+  assert.deepEqual(requests.map(r => [r.method, r.path, r.authorization]), [['GET', '/api/v2/globe/races/4ace4ace-0000-4000-8000-000000000001/entries/entry-key', undefined]]);
   const data = result.json().data.entry;
   assert.equal(data.publicKey, 'entry-key');
   assert.deepEqual([data.passages, data.keyPoints, data.logbook, data.earlyStartAt], [raceEntry.passages, raceEntry.keyPoints, raceEntry.logbook, null]);
   assert.doesNotMatch(result.stdout, /mapBoat|tracks|isMine|999|123/);
-  assert.match((await cli('globe', 'races', 'entry', 'race-key', 'entry-key')).stdout,
+  assert.match((await cli('globe', 'races', 'entry', '4ace4ace-0000-4000-8000-000000000001', 'entry-key')).stdout,
     /^Boat \(entry-key\)\nposition: 1\nstate: finished\nraceTimeSeconds: 3600\npenaltySeconds: 30\n\nPassages\nCONTROL\s+KIND\s+PASSED \(UTC\)\s+MANUAL\nStart gate\s+gate\s+2026-12-01T10:05:00Z\s+false\n\nKey points\nKIND\s+NAME\s+TIME \(UTC\)\s+LATITUDE \(°\)\s+LONGITUDE \(°\)\ngun\s+—\s+2026-12-01T10:00:00Z\s+-36\.84000\s+174\.76000\n\nLogbook\nTIME \(UTC\)\s+COMMENT\n2026-12-01T10:00:00Z\s+Gun\n$/);
   requests = [];
-  assert.equal((await cli('globe', 'races', 'entry', 'race-key', '../entry')).code, 2);
+  assert.equal((await cli('globe', 'races', 'entry', '4ace4ace-0000-4000-8000-000000000001', '../entry')).code, 2);
   assert.equal(requests.length, 0);
 });
 test('race show and leaderboard read one leaderboard page and return its pagination', async () => {
   for (const command of ['show', 'leaderboard']) {
-    const first = await cli('--json', 'globe', 'races', command, 'race-key');
+    const first = await cli('--json', 'globe', 'races', command, '4ace4ace-0000-4000-8000-000000000001');
     assert.equal(first.code, 0, first.stdout);
-    assert.equal(requests.at(-1).path, '/api/v2/globe/races/race-key');
+    assert.equal(requests.at(-1).path, '/api/v2/globe/races/4ace4ace-0000-4000-8000-000000000001');
     assert.deepEqual(first.json().data.entries_pagination, { current_page: 1, per_page: 25, total_entries: 1, total_pages: 1 });
-    assert.equal((await cli('--json', 'globe', 'races', command, 'race-key', '--page', '2')).code, 0);
-    assert.equal(requests.at(-1).path, '/api/v2/globe/races/race-key?page=2');
-    assert.match((await cli('globe', 'races', command, 'race-key')).stdout, /Page 1 of 1 · 1 results\n$/);
+    assert.equal((await cli('--json', 'globe', 'races', command, '4ace4ace-0000-4000-8000-000000000001', '--page', '2')).code, 0);
+    assert.equal(requests.at(-1).path, '/api/v2/globe/races/4ace4ace-0000-4000-8000-000000000001?page=2');
+    assert.match((await cli('globe', 'races', command, '4ace4ace-0000-4000-8000-000000000001')).stdout, /Page 1 of 1 · 1 results\n$/);
   }
   requests = [];
   for (const page of ['0', '1.5', '10001', 'two']) {
     for (const command of ['show', 'leaderboard']) {
-      const result = await cli('globe', 'races', command, 'race-key', '--page', page);
+      const result = await cli('globe', 'races', command, '4ace4ace-0000-4000-8000-000000000001', '--page', page);
       assert.equal(result.code, 2, page);
       assert.match(result.stderr, /--page must be an integer from 1 to 10000/);
     }
@@ -619,22 +619,22 @@ test('race show and leaderboard read one leaderboard page and return its paginat
   assert.equal(requests.length, 0);
 });
 test('race JSON keeps origin, destination, course and each entry next feature', async () => {
-  const plain = (await cli('--json', 'globe', 'races', 'show', 'race-key')).json().data;
+  const plain = (await cli('--json', 'globe', 'races', 'show', '4ace4ace-0000-4000-8000-000000000001')).json().data;
   assert.deepEqual([plain.origin, plain.destination, plain.course, plain.entries[0].nextFeature], [null, null, null, null]);
   const gate = { id: 'gate-1', kind: 'gate', sequence: 1, a: { lat: -36.8, lng: 174.7 }, b: { lat: -36.81, lng: 174.71 }, direction: 'a_to_b' };
   Object.assign(race, { origin: { lat: -36.84, lng: 174.76 }, destination: { name: 'Russell', lat: -35.26, lng: 174.12 },
     course: { version: 1, strict_order: true, waypoint_radius_nm_default: 4, features: [gate] } });
   Object.assign(race.entries[0], { nextFeature: { id: 'gate-1', kind: 'gate', name: 'Start gate', sequence: 1 }, nextFeatureDistanceNm: 2.5 });
   try {
-    const shown = (await cli('--json', 'globe', 'races', 'show', 'race-key')).json().data;
+    const shown = (await cli('--json', 'globe', 'races', 'show', '4ace4ace-0000-4000-8000-000000000001')).json().data;
     assert.deepEqual(shown.origin, race.origin);
     assert.deepEqual(shown.destination, race.destination);
     assert.deepEqual(shown.course, race.course);
     assert.deepEqual(shown.entries[0].nextFeature, race.entries[0].nextFeature);
     assert.equal(shown.entries[0].nextFeatureDistanceNm, 2.5);
-    const leaderboard = (await cli('--json', 'globe', 'races', 'leaderboard', 'race-key')).json().data;
+    const leaderboard = (await cli('--json', 'globe', 'races', 'leaderboard', '4ace4ace-0000-4000-8000-000000000001')).json().data;
     assert.deepEqual(leaderboard.entries[0].nextFeature, race.entries[0].nextFeature);
-    assert.match((await cli('globe', 'races', 'show', 'race-key')).stdout, /Test Race \(race-key\)/);
+    assert.match((await cli('globe', 'races', 'show', '4ace4ace-0000-4000-8000-000000000001')).stdout, /Test Race \(4ace4ace-0000-4000-8000-000000000001\)/);
   } finally {
     for (const key of ['origin', 'destination', 'course']) delete race[key];
     delete race.entries[0].nextFeature; delete race.entries[0].nextFeatureDistanceNm;
@@ -642,40 +642,38 @@ test('race JSON keeps origin, destination, course and each entry next feature', 
 });
 test('boat coordinates are preserved and displayed across public and authenticated results', async () => {
   Object.assign(currentBoat, { p_lat: -37.867123456, p_lng: 0 });
-  const profile = await cli('--json', 'globe', 'boats', 'profile', 'boat-key');
+  const profile = await cli('--json', 'globe', 'boats', 'profile', 'b0a7b0a7-0000-4000-8000-000000000001');
   assert.equal(profile.json().data.boat.latitude, -37.867123456);
   assert.equal(profile.json().data.boat.longitude, 0);
-  const publicText = await cli('globe', 'boats', 'profile', 'boat-key');
-  assert.match(publicText.stdout, /LATITUDE.*LONGITUDE/);
-  assert.match(publicText.stdout, /-37\.86712\s+0\.00000/);
+  const publicText = await cli('globe', 'boats', 'profile', 'b0a7b0a7-0000-4000-8000-000000000001');
+  assert.match(publicText.stdout, /at -37\.86712,0\.00000/);
   await signedIn();
   Object.assign(currentBoat, { latitude: 0, longitude: 144.912345678 });
-  for (const args of [['list', '--mine'], ['show', 'boat-key'], ['set-heading', 'boat-key', '--degrees', '90']]) {
+  for (const args of [['list', '--mine'], ['show', 'b0a7b0a7-0000-4000-8000-000000000001'], ['set-heading', 'b0a7b0a7-0000-4000-8000-000000000001', '--degrees', '90']]) {
     const output = await cli('globe', 'boats', ...args);
     assert.equal(output.code, 0);
-    assert.match(output.stdout, /LATITUDE.*LONGITUDE/);
-    assert.match(output.stdout, /0\.00000\s+144\.91235/);
+    assert.match(output.stdout, args[0] === 'list' ? /LATITUDE.*LONGITUDE[^]*0\.00000\s+144\.91235/ : /at 0\.00000,144\.91235/);
   }
   const located = boat({ uuid: 'fixture', p_lat: 0, p_lng: -10.123456 });
   assert.match(human({ entries: [{ boat: located }] }), /0\.00000\s+-10\.12346/);
   const missing = boat({ uuid: 'fixture' });
   assert.equal(missing.latitude, null);
   assert.equal(missing.longitude, null);
-  assert.match(human({ boat: missing }), /LATITUDE.*LONGITUDE/);
+  assert.doesNotMatch(human({ boat: missing }), / at |null|undefined|NaN/);
 });
 test('table columns are selectable in order while JSON keeps its full result', async () => {
   Object.assign(currentBoat, { p_lat: -37, p_lng: 144 });
-  const profile = await cli('globe', 'boats', 'profile', 'boat-key', '--columns', 'longitude, name,latitude');
+  const profile = await cli('globe', 'boats', 'profile', 'b0a7b0a7-0000-4000-8000-000000000001', '--columns', 'longitude, name,latitude');
   assert.equal(profile.code, 0);
   assert.match(profile.stdout, /^LONGITUDE \(°\)\s+NAME\s+LATITUDE \(°\)\n144\.00000\s+Boat\s+-37\.00000/);
   assert.doesNotMatch(profile.stdout, /UUID|HEADING|LOCATION/);
-  const json = await cli('--json', 'globe', 'boats', 'profile', 'boat-key', '--columns', 'name');
-  assert.equal(json.json().data.boat.uuid, 'boat-key');
+  const json = await cli('--json', 'globe', 'boats', 'profile', 'b0a7b0a7-0000-4000-8000-000000000001', '--columns', 'name');
+  assert.equal(json.json().data.boat.uuid, 'b0a7b0a7-0000-4000-8000-000000000001');
   assert.equal(json.json().data.boat.longitude, 144);
   const races = await cli('globe', 'races', 'list', '--columns', 'name,state');
   assert.match(races.stdout, /NAME\s+STATE/);
   assert.doesNotMatch(races.stdout, /RACE KEY|START/);
-  const board = await cli('globe', 'races', 'leaderboard', 'race-key', '--columns', 'name,position');
+  const board = await cli('globe', 'races', 'leaderboard', '4ace4ace-0000-4000-8000-000000000001', '--columns', 'name,position');
   assert.match(board.stdout, /BOAT\s+POS\nBoat\s+1/);
   assert.match((await cli('globe', 'boats', 'profile', '--help')).stdout, /--columns/);
 });
@@ -687,18 +685,18 @@ test('boats show returns state, weather and the last port call in one read, with
   const lastPortCall = { port: { name: 'Russell', uuid: 'port-uuid' }, event_type: 'departure', event_timestamp: '2026-09-29T10:00:00Z' };
   Object.assign(currentBoat, { awa: 45, time_since_last_update_seconds: 120, in_port: false, crew_role: null });
   boatSnapshot = { weather, weather_now: weatherNow, weather_units: { wind_speed_10m: 'kn' }, last_port_call: lastPortCall };
-  const json = (await cli('--json', 'globe', 'boats', 'show', 'boat-key', '--columns', 'name')).json().data;
+  const json = (await cli('--json', 'globe', 'boats', 'show', 'b0a7b0a7-0000-4000-8000-000000000001', '--columns', 'name')).json().data;
   assert.deepEqual(json.weather, weather);
   assert.deepEqual(json.weather_now, weatherNow);
   assert.deepEqual(json.last_port_call, lastPortCall);
   assert.deepEqual([json.boat.awa, json.boat.time_since_last_update_seconds, json.boat.in_port, json.boat.crew_role], [45, 120, false, null]);
   assert.equal(requests.filter(r => r.path.startsWith('/api/v3/globe_boats')).length, 1);
-  const table = await cli('globe', 'boats', 'show', 'boat-key', '--columns', 'name,wind,wind-dir,current,wave,update-age,in-port');
+  const table = await cli('globe', 'boats', 'show', 'b0a7b0a7-0000-4000-8000-000000000001', '--columns', 'name,wind,wind-dir,current,wave,update-age,in-port');
   assert.match(table.stdout, /^NAME\s+WIND \(kn\)\s+WIND DIR \(°\)\s+CURRENT \(kn\)\s+WAVE \(m\)\s+UPDATED \(s ago\)\s+IN PORT\nBoat\s+15\.5\s+0\.2\s+1\s+1\.6\s+120\s+false/);
-  const compact = await cli('globe', 'boats', 'show', 'boat-key');
+  const compact = await cli('globe', 'boats', 'show', 'b0a7b0a7-0000-4000-8000-000000000001');
   assert.doesNotMatch(compact.stdout, /WIND|UPDATED|IN PORT/);
   boatSnapshot = { weather: null, weather_now: null, last_port_call: null };
-  const missing = await cli('globe', 'boats', 'show', 'boat-key', '--columns', 'name,wind,wave');
+  const missing = await cli('globe', 'boats', 'show', 'b0a7b0a7-0000-4000-8000-000000000001', '--columns', 'name,wind,wave');
   assert.match(missing.stdout, /Boat\s+—\s+—/);
 });
 test('public boat profile JSON keeps an allowlist of useful sections and drops private ones', async () => {
@@ -714,7 +712,7 @@ test('public boat profile JSON keeps an allowlist of useful sections and drops p
     boat_log: [{ timestamp: 1 }], boat_tracks: { hourly: {} }, crew_members: [{ name: 'Crew', memberId: 3 }],
     possible_crew_roles: ['admin'], crew_applications: [{ id: 1 }], crew_invite_url: 'https://example.test/invite/secret',
   };
-  const data = (await cli('--json', 'globe', 'boats', 'profile', 'boat-key')).json().data;
+  const data = (await cli('--json', 'globe', 'boats', 'profile', 'b0a7b0a7-0000-4000-8000-000000000001')).json().data;
   assert.deepEqual(Object.keys(data).sort(), ['boat', 'boat_stats', 'last_port_call', 'passages', 'races', 'seas_visited', 'weather']);
   assert.deepEqual(data.weather, boatSnapshot.weather);
   assert.deepEqual(data.last_port_call, boatSnapshot.port_calls[0]);
@@ -723,9 +721,9 @@ test('public boat profile JSON keeps an allowlist of useful sections and drops p
   assert.equal(data.passages[0].rhumbDistanceNm, 120.5);
   assert.deepEqual(data.seas_visited, [{ sea: { name: 'Hauraki Gulf' }, first_visited_at: '2026-09-29T11:00:00Z', latest_visited_at: '2026-09-29T12:00:00Z', visit_count: 2 }]);
   assert.doesNotMatch(JSON.stringify(data), /invite|secret|memberId|internal_id/);
-  assert.deepEqual(data.races.active[0], { publicKey: 'race-key', entryPublicKey: 'entry-key', name: 'Test Race', state: 'active' });
+  assert.deepEqual(data.races.active[0], { publicKey: '4ace4ace-0000-4000-8000-000000000001', entryPublicKey: 'entry-key', name: 'Test Race', state: 'active' });
   boatSnapshot = { weather: {}, port_calls: [] };
-  const empty = (await cli('--json', 'globe', 'boats', 'profile', 'boat-key')).json().data;
+  const empty = (await cli('--json', 'globe', 'boats', 'profile', 'b0a7b0a7-0000-4000-8000-000000000001')).json().data;
   assert.deepEqual([empty.weather, empty.last_port_call], [null, null]);
   assert.equal(requests.some(r => r.authorization), false);
 });
@@ -735,28 +733,28 @@ test('boats history reads one bounded type per request and pages with the server
     first: { items: [{ timestamp: '2026-09-30T12:02:00Z', p_lat: 1.3, p_lng: 2.3, heading: 110, last_speed_in_kts: 6.5, wind_speed: 12, twa: -90, awa: -69.4, readings_source: 'offline', offline: true }], next_cursor: 'CURSOR1', oldest_available_at: '2026-09-29T12:00:00Z' },
     CURSOR1: { items: [{ timestamp: '2026-09-30T12:01:00Z', p_lat: 1.2, p_lng: 2.2, event: 'teleport' }], next_cursor: null, oldest_available_at: '2026-09-29T12:00:00Z' },
   } };
-  const first = (await cli('--json', 'globe', 'boats', 'history', 'boat-key', '--limit', '1', '--since', '2026-09-30T00:00:00Z')).json().data;
+  const first = (await cli('--json', 'globe', 'boats', 'history', 'b0a7b0a7-0000-4000-8000-000000000001', '--limit', '1', '--since', '2026-09-30T00:00:00Z')).json().data;
   assert.deepEqual(first.items[0], { timestamp: '2026-09-30T12:02:00Z', heading: 110, last_speed_in_kts: 6.5, wind_speed: 12, twa: -90, awa: -69.4, readings_source: 'offline', offline: true, latitude: 1.3, longitude: 2.3 });
   assert.equal(first.next_cursor, 'CURSOR1');
   const query = new URL(requests.at(-1).path, 'http://localhost').searchParams;
   assert.deepEqual(Object.fromEntries(query), { type: 'logs', limit: '1', since: '2026-09-30T00:00:00Z' });
   // Added by AI - main use case: log tables show signed TWA and AWA columns.
-  assert.match((await cli('globe', 'boats', 'history', 'boat-key')).stdout, /TWA \(°\)\s+AWA \(°\)\s+NOTE\n.*-90\s+-69\.4\s+offline/);
-  const second = await cli('globe', 'boats', 'history', 'boat-key', '--cursor', 'CURSOR1');
+  assert.match((await cli('globe', 'boats', 'history', 'b0a7b0a7-0000-4000-8000-000000000001')).stdout, /TWA \(°\)\s+AWA \(°\)\s+NOTE\n.*-90\s+-69\.4\s+offline/);
+  const second = await cli('globe', 'boats', 'history', 'b0a7b0a7-0000-4000-8000-000000000001', '--cursor', 'CURSOR1');
   assert.match(second.stdout, /TIME \(UTC\)\s+LATITUDE \(°\).*NOTE\n2026-09-30T12:01:00Z\s+1\.20000\s+2\.20000.*teleport\nOldest retained log: 2026-09-29T12:00:00Z\n$/s);
   assert.doesNotMatch(second.stdout, /More records/);
-  assert.match((await cli('globe', 'boats', 'history', 'boat-key')).stdout, /More records: add --cursor CURSOR1/);
+  assert.match((await cli('globe', 'boats', 'history', 'b0a7b0a7-0000-4000-8000-000000000001')).stdout, /More records: add --cursor CURSOR1/);
 
   boatSnapshot = { history: { first: { items: [{ port: { name: 'Russell', uuid: 'port-uuid', id: 5 }, event_type: 'arrival', event_timestamp: '2026-09-30T10:00:00Z' }], next_cursor: null } } };
-  const calls = await cli('--json', 'globe', 'boats', 'history', 'boat-key', '--type', 'port-calls');
+  const calls = await cli('--json', 'globe', 'boats', 'history', 'b0a7b0a7-0000-4000-8000-000000000001', '--type', 'port-calls');
   assert.deepEqual(calls.json().data.items, [{ port: { name: 'Russell', uuid: 'port-uuid' }, event_type: 'arrival', event_timestamp: '2026-09-30T10:00:00Z' }]);
   boatSnapshot = { history: { first: { items: [{ uuid: 'passage-uuid', startPort: { name: 'Auckland', uuid: 'a' }, endPort: { name: 'Russell', uuid: 'r' },
     departedAt: '2026-09-29T10:00:00Z', arrivedAt: '2026-09-30T10:00:00Z', durationSeconds: 86400, rhumbDistanceNm: 120.5 }], next_cursor: null } } };
-  assert.match((await cli('globe', 'boats', 'history', 'boat-key', '--type', 'passages')).stdout, /passage-uuid\s+Auckland\s+Russell\s+2026-09-29T10:00:00Z\s+2026-09-30T10:00:00Z\s+120\.5\s+24/);
+  assert.match((await cli('globe', 'boats', 'history', 'b0a7b0a7-0000-4000-8000-000000000001', '--type', 'passages')).stdout, /Auckland\s+Russell\s+2026-09-29T10:00:00Z\s+2026-09-30T10:00:00Z\s+120\.5\s+24/);
 
   requests = [];
-  assert.equal((await cli('globe', 'boats', 'history', 'boat-key', '--limit', '500')).code, 2);
-  assert.equal((await cli('globe', 'boats', 'history', 'boat-key', '--type', 'tracks')).code, 2);
+  assert.equal((await cli('globe', 'boats', 'history', 'b0a7b0a7-0000-4000-8000-000000000001', '--limit', '500')).code, 2);
+  assert.equal((await cli('globe', 'boats', 'history', 'b0a7b0a7-0000-4000-8000-000000000001', '--type', 'tracks')).code, 2);
   assert.equal(requests.length, 0);
 });
 // Added by AI - main compatibility case: preserve paired signed readings, nulls and provenance without leaking unrelated fields.
@@ -768,7 +766,7 @@ test('boats preserve flat signed readings independently of weather', async () =>
     readings_sampled_at: '2026-11-23T04:00:00.123Z', readings_source: 'native' };
   Object.assign(currentBoat, readings, { internal_id: 123,
     readings: readings, true_wind_angle: 42.1, apparent_wind_angle: -29 });
-  const data = (await cli('globe', 'boats', 'show', 'boat-key', '--json')).json().data.boat;
+  const data = (await cli('globe', 'boats', 'show', 'b0a7b0a7-0000-4000-8000-000000000001', '--json')).json().data.boat;
   for (const [key, value] of Object.entries(readings)) assert.deepEqual(data[key], value);
   for (const key of ['readings', 'true_wind_angle', 'apparent_wind_angle', 'internal_id']) assert.equal(Object.hasOwn(data, key), false);
   const columns = 'name,cog,sog,twa,awa,tws,aws,readings-source,readings-time';
@@ -777,12 +775,12 @@ test('boats preserve flat signed readings independently of weather', async () =>
   assert.match(rendered.stdout, /Boat\s+—\s+0\s+42\.1\s+-29\s+6\.9\s+8\.3\s+native\s+2026-11-23T04:00:00\.123Z/);
   assert.equal(requests.some(r => r.path.includes('include=weather')), false);
   currentBoat.readings_source = 'offline';
-  assert.equal((await cli('globe', 'boats', 'show', 'boat-key', '--json')).json().data.boat.readings_source, 'offline');
+  assert.equal((await cli('globe', 'boats', 'show', 'b0a7b0a7-0000-4000-8000-000000000001', '--json')).json().data.boat.readings_source, 'offline');
 });
 // Added by AI - critical null case: missing readings stay unavailable and forecast wind is never shown as a reading.
 test('boats with missing or null readings leave readings unavailable', () => {
   for (const snapshot of [{}, { awa: null, twa: null, course_over_ground: null, speed_over_ground_in_kts: null }]) {
-    const data = boat({ uuid: 'boat-key', weather_now: { wind_speed_kn: 12 }, ...snapshot });
+    const data = boat({ uuid: 'b0a7b0a7-0000-4000-8000-000000000001', weather_now: { wind_speed_kn: 12 }, ...snapshot });
     assert.equal(Object.hasOwn(data, 'readings'), false);
     assert.equal(data.course_over_ground, null);
     assert.equal(data.speed_over_ground_in_kts, null);
@@ -811,7 +809,7 @@ test('boats list requests weather only when a weather column is selected', async
 });
 test('invalid columns fail before reads or mutations', async () => {
   for (const columns of ['', 'name,', 'name,name', 'password', 'name,unknown']) {
-    for (const args of [['profile', 'boat-key'], ['set-heading', 'boat-key', '--degrees', '90'], ['rename', 'boat-key', '--name', 'New Name']]) {
+    for (const args of [['profile', 'b0a7b0a7-0000-4000-8000-000000000001'], ['set-heading', 'b0a7b0a7-0000-4000-8000-000000000001', '--degrees', '90'], ['rename', 'b0a7b0a7-0000-4000-8000-000000000001', '--name', 'New Name']]) {
       const result = await cli('globe', 'boats', ...args, '--columns', columns);
       assert.equal(result.code, 2);
       assert.match(result.stderr, /column names/);
@@ -823,7 +821,7 @@ test('all API requests identify the CLI and its version', async () => {
   await signedIn(true);
   await cli('globe', 'races', 'list');
   await cli('auth', 'status');
-  await cli('globe', 'boats', 'set-heading', 'boat-key', '--degrees', '215');
+  await cli('globe', 'boats', 'set-heading', 'b0a7b0a7-0000-4000-8000-000000000001', '--degrees', '215');
   await cli('auth', 'logout');
   assert.ok(requests.some(r => r.path === '/oauth/token'));
   assert.ok(requests.some(r => r.path === '/oauth/revoke'));
@@ -834,7 +832,7 @@ test('all API requests identify the CLI and its version', async () => {
   }
 });
 test('JSON errors use nonzero codes without contaminating stdout', async () => {
-  const invalid = await cli('--json', 'globe', 'boats', 'set-heading', 'boat-key', '--degrees', 'NaN');
+  const invalid = await cli('--json', 'globe', 'boats', 'set-heading', 'b0a7b0a7-0000-4000-8000-000000000001', '--degrees', 'NaN');
   assert.equal(invalid.code, 2);
   assert.equal(invalid.json().error.code, 'INVALID_USAGE');
   const missing = await cli('--json', 'globe', 'races', 'show', 'missing');
@@ -844,12 +842,12 @@ test('JSON errors use nonzero codes without contaminating stdout', async () => {
 test('sail controls send one authenticated patch, preserve omitted sails, and verify readback', async () => {
   await signedIn();
   for (const [args, expected] of [
-    [['set-sails', 'boat-key', '--main', '0.37'], { mainsail_hoist: 0.37 }],
-    [['set-sails', 'boat-key', '--jib', '0.25'], { jib_hoist: 0.25 }],
-    [['set-sails', 'boat-key', '--main', '0.5', '--jib', '0.75'], { mainsail_hoist: 0.5, jib_hoist: 0.75 }],
-    [['lower-sails', 'boat-key'], { mainsail_hoist: 0, jib_hoist: 0 }],
-    [['raise-sails', 'boat-key'], { mainsail_hoist: 1, jib_hoist: 1 }],
-    [['lower-sails', 'boat-key'], { mainsail_hoist: 0, jib_hoist: 0 }],
+    [['set-sails', 'b0a7b0a7-0000-4000-8000-000000000001', '--main', '0.37'], { mainsail_hoist: 0.37 }],
+    [['set-sails', 'b0a7b0a7-0000-4000-8000-000000000001', '--jib', '0.25'], { jib_hoist: 0.25 }],
+    [['set-sails', 'b0a7b0a7-0000-4000-8000-000000000001', '--main', '0.5', '--jib', '0.75'], { mainsail_hoist: 0.5, jib_hoist: 0.75 }],
+    [['lower-sails', 'b0a7b0a7-0000-4000-8000-000000000001'], { mainsail_hoist: 0, jib_hoist: 0 }],
+    [['raise-sails', 'b0a7b0a7-0000-4000-8000-000000000001'], { mainsail_hoist: 1, jib_hoist: 1 }],
+    [['lower-sails', 'b0a7b0a7-0000-4000-8000-000000000001'], { mainsail_hoist: 0, jib_hoist: 0 }],
   ]) {
     const before = { ...currentBoat };
     requests = [];
@@ -861,11 +859,11 @@ test('sail controls send one authenticated patch, preserve omitted sails, and ve
     assert.equal(result.json().data.verified, true);
     for (const field of ['mainsail_hoist', 'jib_hoist']) assert.equal(result.json().data.boat[field], expected[field] ?? before[field]);
   }
-  const table = await cli('globe', 'boats', 'show', 'boat-key', '--columns', 'name,main,jib,anchored,drifting');
+  const table = await cli('globe', 'boats', 'show', 'b0a7b0a7-0000-4000-8000-000000000001', '--columns', 'name,main,jib,anchored,drifting');
   assert.match(table.stdout, /MAIN\s+JIB\s+ANCHORED\s+DRIFTING/);
   assert.match(table.stdout, /Boat\s+0\s+0\s+false\s+true/);
-  assert.equal((await cli('globe', 'boats', 'show', 'boat-key', '--json')).json().data.boat.is_drifting, true);
-  const publicBoat = boat({ uuid: 'boat-key', mainsail_hoist_level: 0.2, jib_hoist_level: 0, is_anchored: false });
+  assert.equal((await cli('globe', 'boats', 'show', 'b0a7b0a7-0000-4000-8000-000000000001', '--json')).json().data.boat.is_drifting, true);
+  const publicBoat = boat({ uuid: 'b0a7b0a7-0000-4000-8000-000000000001', mainsail_hoist_level: 0.2, jib_hoist_level: 0, is_anchored: false });
   assert.equal(publicBoat.mainsail_hoist, 0.2);
   assert.equal(publicBoat.jib_hoist, 0);
   assert.equal(publicBoat.is_anchored, false);
@@ -873,34 +871,34 @@ test('sail controls send one authenticated patch, preserve omitted sails, and ve
 test('invalid sail levels fail before any request, and denied writes are not retried', async () => {
   await signedIn();
   for (const args of [[], ...['--main', '--jib'].flatMap(option => ['', ' ', '-0.1', '1.1', 'NaN', 'Infinity', 'junk'].map(value => [option, value]))]) {
-    const result = await cli('globe', 'boats', 'set-sails', 'boat-key', ...args, '--json');
+    const result = await cli('globe', 'boats', 'set-sails', 'b0a7b0a7-0000-4000-8000-000000000001', ...args, '--json');
     assert.equal(result.code, 2);
   }
   assert.equal(requests.length, 0);
   failure = 403;
-  assert.equal((await cli('globe', 'boats', 'lower-sails', 'boat-key')).code, 4);
+  assert.equal((await cli('globe', 'boats', 'lower-sails', 'b0a7b0a7-0000-4000-8000-000000000001')).code, 4);
   assert.deepEqual(requests.map(r => r.method), ['PATCH']);
 });
 // Added by AI - Main use case: anchor commands send one chain length and show the anchor the server saved.
 test('anchor commands send the chain out and show the saved anchor', async () => {
   await signedIn();
   for (const [args, rode_m] of [
-    [['drop-anchor', 'boat-key'], 5],
-    [['set-rode', 'boat-key', '--meters', '30'], 30],
-    [['set-rode', 'boat-key', '--meters', '12.5'], 12.5],
+    [['drop-anchor', 'b0a7b0a7-0000-4000-8000-000000000001'], 5],
+    [['set-rode', 'b0a7b0a7-0000-4000-8000-000000000001', '--meters', '30'], 30],
+    [['set-rode', 'b0a7b0a7-0000-4000-8000-000000000001', '--meters', '12.5'], 12.5],
   ]) {
     requests = [];
     const result = await cli('globe', 'boats', ...args, '--json');
     assert.equal(result.code, 0, result.stdout);
-    assert.deepEqual(requests.map(r => [r.method, r.path]), [['POST', '/api/v3/globe_boats/boat-key/anchor']]);
+    assert.deepEqual(requests.map(r => [r.method, r.path]), [['POST', '/api/v3/globe_boats/b0a7b0a7-0000-4000-8000-000000000001/anchor']]);
     assert.deepEqual(JSON.parse(requests[0].body), { rode_m });
     assert.ok(requests.every(r => r.authorization === 'Bearer access-0'));
     assert.deepEqual(result.json().data.boat.anchor, { latitude: 1, longitude: 2, depth_m: 4.25, rode_m });
   }
-  const table = await cli('globe', 'boats', 'set-rode', 'boat-key', '--meters', '20', '--columns', 'name,rode,depth');
+  const table = await cli('globe', 'boats', 'set-rode', 'b0a7b0a7-0000-4000-8000-000000000001', '--meters', '20', '--columns', 'name,rode,depth');
   assert.match(table.stdout, /RODE \(m\)\s+DEPTH \(m\)/);
   assert.match(table.stdout, /Boat\s+20\s+4\.3/);
-  const lifted = await cli('globe', 'boats', 'retrieve-anchor', 'boat-key', '--json');
+  const lifted = await cli('globe', 'boats', 'retrieve-anchor', 'b0a7b0a7-0000-4000-8000-000000000001', '--json');
   assert.deepEqual(JSON.parse(requests.at(-1).body), { rode_m: 0 });
   assert.equal(lifted.json().data.boat.anchor, null);
 });
@@ -909,62 +907,62 @@ test('motor commands update the motor through the boat update', async () => {
   await signedIn();
   currentBoat.battery_capacity_wh = 25000; currentBoat.battery_energy_wh = 18000;
   for (const [args, expected] of [
-    [['start-motor', 'boat-key'], { motor_on: true }],
-    [['start-motor', 'boat-key', '--throttle', '0.6'], { motor_on: true, motor_throttle: 0.6 }],
-    [['start-engine', 'boat-key', '--throttle', '0.5'], { motor_on: true, motor_throttle: 0.5 }],
-    [['stop-engine', 'boat-key'], { motor_on: false }],
-    [['set-throttle', 'boat-key', '--level', '-0.4'], { motor_throttle: -0.4 }],
-    [['stop-motor', 'boat-key'], { motor_on: false }],
+    [['start-motor', 'b0a7b0a7-0000-4000-8000-000000000001'], { motor_on: true }],
+    [['start-motor', 'b0a7b0a7-0000-4000-8000-000000000001', '--throttle', '0.6'], { motor_on: true, motor_throttle: 0.6 }],
+    [['start-engine', 'b0a7b0a7-0000-4000-8000-000000000001', '--throttle', '0.5'], { motor_on: true, motor_throttle: 0.5 }],
+    [['stop-engine', 'b0a7b0a7-0000-4000-8000-000000000001'], { motor_on: false }],
+    [['set-throttle', 'b0a7b0a7-0000-4000-8000-000000000001', '--level', '-0.4'], { motor_throttle: -0.4 }],
+    [['stop-motor', 'b0a7b0a7-0000-4000-8000-000000000001'], { motor_on: false }],
   ]) {
     requests = [];
     const result = await cli('globe', 'boats', ...args, '--json');
     assert.equal(result.code, 0, result.stdout);
-    assert.deepEqual(requests.map(r => [r.method, r.path]), [['PATCH', '/api/v3/globe_boats/boat-key'], ['GET', '/api/v3/globe_boats/boat-key']]);
+    assert.deepEqual(requests.map(r => [r.method, r.path]), [['PATCH', '/api/v3/globe_boats/b0a7b0a7-0000-4000-8000-000000000001'], ['GET', '/api/v3/globe_boats/b0a7b0a7-0000-4000-8000-000000000001']]);
     assert.deepEqual(JSON.parse(requests[0].body), { boat: expected });
     assert.equal(result.json().data.verified, true);
   }
-  const table = await cli('globe', 'boats', 'show', 'boat-key', '--columns', 'name,motor,throttle,battery');
+  const table = await cli('globe', 'boats', 'show', 'b0a7b0a7-0000-4000-8000-000000000001', '--columns', 'name,motor,throttle,battery');
   assert.match(table.stdout, /MOTOR\s+THROTTLE\s+BATTERY \(%\)/);
   assert.match(table.stdout, /Boat\s+false\s+-0\.4\s+72/);
-  const legacy = await cli('globe', 'boats', 'show', 'boat-key', '--columns', 'name,engine');
+  const legacy = await cli('globe', 'boats', 'show', 'b0a7b0a7-0000-4000-8000-000000000001', '--columns', 'name,engine');
   assert.match(legacy.stdout, /MOTOR/);
 });
 // Added by AI - Main use case: steering and destination commands go through the boat update, read back and show the destination.
 test('steering and destination commands update the boat and show the saved destination', async () => {
   await signedIn();
   for (const [args, expected] of [
-    [['set-destination', 'boat-key', '--latitude', '50.1', '--longitude', '-5'], { destination: { lat: 50.1, lng: -5 } }],
-    [['set-steering', 'boat-key', '--mode', 'destination'], { steering_mode: 'destination' }],
-    [['set-steering', 'boat-key', '--mode', 'wind'], { steering_mode: 'wind' }],
-    [['clear-destination', 'boat-key'], { destination: null }],
+    [['set-destination', 'b0a7b0a7-0000-4000-8000-000000000001', '--latitude', '50.1', '--longitude', '-5'], { destination: { lat: 50.1, lng: -5 } }],
+    [['set-steering', 'b0a7b0a7-0000-4000-8000-000000000001', '--mode', 'destination'], { steering_mode: 'destination' }],
+    [['set-steering', 'b0a7b0a7-0000-4000-8000-000000000001', '--mode', 'wind'], { steering_mode: 'wind' }],
+    [['clear-destination', 'b0a7b0a7-0000-4000-8000-000000000001'], { destination: null }],
   ]) {
     requests = [];
     const result = await cli('globe', 'boats', ...args, '--json');
     assert.equal(result.code, 0, result.stdout);
-    assert.deepEqual(requests.map(r => [r.method, r.path]), [['PATCH', '/api/v3/globe_boats/boat-key'], ['GET', '/api/v3/globe_boats/boat-key']]);
+    assert.deepEqual(requests.map(r => [r.method, r.path]), [['PATCH', '/api/v3/globe_boats/b0a7b0a7-0000-4000-8000-000000000001'], ['GET', '/api/v3/globe_boats/b0a7b0a7-0000-4000-8000-000000000001']]);
     assert.deepEqual(JSON.parse(requests[0].body), { boat: expected });
     assert.equal(result.json().data.verified, true);
   }
   Object.assign(currentBoat, { steering_mode: 'destination', destination: { lat: 50.1, lng: -5, name: 'Celtic Sea', remaining_nm: 12.34, route: 'encoded-route' } });
-  const shown = (await cli('globe', 'boats', 'show', 'boat-key', '--json')).json().data.boat;
+  const shown = (await cli('globe', 'boats', 'show', 'b0a7b0a7-0000-4000-8000-000000000001', '--json')).json().data.boat;
   assert.equal(shown.steering_mode, 'destination');
   assert.deepEqual(shown.destination, { lat: 50.1, lng: -5, name: 'Celtic Sea', remaining_nm: 12.34 });
-  const table = await cli('globe', 'boats', 'show', 'boat-key', '--columns', 'name,steering,destination,destination-latitude,destination-longitude,destination-remaining');
+  const table = await cli('globe', 'boats', 'show', 'b0a7b0a7-0000-4000-8000-000000000001', '--columns', 'name,steering,destination,destination-latitude,destination-longitude,destination-remaining');
   assert.match(table.stdout, /STEERING\s+DESTINATION\s+DEST LATITUDE \(°\)\s+DEST LONGITUDE \(°\)\s+TO GO \(nm\)\nBoat\s+destination\s+Celtic Sea\s+50\.10000\s+-5\.00000\s+12\.3/);
 });
 // Added by AI - Edge case: invalid steering modes and destinations are refused before any request; refusals are not retried.
 test('invalid steering and destination changes fail before any request, and refusals are not retried', async () => {
   await signedIn();
   requests = [];
-  for (const args of [['set-steering', 'boat-key', '--mode', 'autopilot'], ['set-steering', 'boat-key'],
-    ['set-destination', 'boat-key', '--latitude', '91', '--longitude', '0'], ['set-destination', 'boat-key', '--latitude', '0', '--longitude', '181'],
-    ['set-destination', 'boat-key', '--latitude', 'junk', '--longitude', '0'], ['set-destination', 'boat-key', '--latitude', ' ', '--longitude', '0'],
-    ['set-destination', 'boat-key', '--latitude', '0']]) {
+  for (const args of [['set-steering', 'b0a7b0a7-0000-4000-8000-000000000001', '--mode', 'autopilot'], ['set-steering', 'b0a7b0a7-0000-4000-8000-000000000001'],
+    ['set-destination', 'b0a7b0a7-0000-4000-8000-000000000001', '--latitude', '91', '--longitude', '0'], ['set-destination', 'b0a7b0a7-0000-4000-8000-000000000001', '--latitude', '0', '--longitude', '181'],
+    ['set-destination', 'b0a7b0a7-0000-4000-8000-000000000001', '--latitude', 'junk', '--longitude', '0'], ['set-destination', 'b0a7b0a7-0000-4000-8000-000000000001', '--latitude', ' ', '--longitude', '0'],
+    ['set-destination', 'b0a7b0a7-0000-4000-8000-000000000001', '--latitude', '0']]) {
     assert.equal((await cli('globe', 'boats', ...args, '--json')).code, 2, args.join(' '));
   }
   assert.equal(requests.length, 0);
   failure = 403;
-  const refused = await cli('globe', 'boats', 'set-steering', 'boat-key', '--mode', 'destination', '--json');
+  const refused = await cli('globe', 'boats', 'set-steering', 'b0a7b0a7-0000-4000-8000-000000000001', '--mode', 'destination', '--json');
   assert.equal(refused.code, 4);
   assert.equal(refused.json().error.code, 'FORBIDDEN');
   assert.deepEqual(requests.map(r => r.method), ['PATCH']);
@@ -973,7 +971,7 @@ test('invalid steering and destination changes fail before any request, and refu
 test('boat motor state falls back to engine fields', async () => {
   await signedIn();
   Object.assign(currentBoat, { engine_on: true, engine_throttle: 0.3 });
-  const result = await cli('globe', 'boats', 'show', 'boat-key', '--json');
+  const result = await cli('globe', 'boats', 'show', 'b0a7b0a7-0000-4000-8000-000000000001', '--json');
   assert.equal(result.json().data.boat.motor_on, true);
   assert.equal(result.json().data.boat.motor_throttle, 0.3);
 });
@@ -981,7 +979,7 @@ test('boat motor state falls back to engine fields', async () => {
 test('boat JSON includes motor and engine keys with the same values', async () => {
   await signedIn();
   Object.assign(currentBoat, { motor_on: true, motor_throttle: -0.2 });
-  const { boat } = (await cli('globe', 'boats', 'show', 'boat-key', '--json')).json().data;
+  const { boat } = (await cli('globe', 'boats', 'show', 'b0a7b0a7-0000-4000-8000-000000000001', '--json')).json().data;
   assert.equal(boat.motor_on, true);
   assert.equal(boat.engine_on, true);
   assert.equal(boat.motor_throttle, -0.2);
@@ -991,8 +989,8 @@ test('boat JSON includes motor and engine keys with the same values', async () =
 test('invalid throttle fails before any request', async () => {
   await signedIn();
   requests = [];
-  for (const args of [['set-throttle', 'boat-key', '--level', '1.1'], ['set-throttle', 'boat-key', '--level', 'junk'], ['set-throttle', 'boat-key'],
-    ['start-motor', 'boat-key', '--throttle', '-2']]) {
+  for (const args of [['set-throttle', 'b0a7b0a7-0000-4000-8000-000000000001', '--level', '1.1'], ['set-throttle', 'b0a7b0a7-0000-4000-8000-000000000001', '--level', 'junk'], ['set-throttle', 'b0a7b0a7-0000-4000-8000-000000000001'],
+    ['start-motor', 'b0a7b0a7-0000-4000-8000-000000000001', '--throttle', '-2']]) {
     assert.equal((await cli('globe', 'boats', ...args, '--json')).code, 2);
   }
   assert.equal(requests.length, 0);
@@ -1001,8 +999,8 @@ test('invalid throttle fails before any request', async () => {
 test('invalid chain lengths fail before any request', async () => {
   await signedIn();
   requests = [];
-  for (const args of [['set-rode', 'boat-key', '--meters', '0'], ['set-rode', 'boat-key', '--meters', '61'], ['set-rode', 'boat-key', '--meters', 'junk'],
-    ['set-rode', 'boat-key', '--meters', ' '], ['set-rode', 'boat-key'], ['drop-anchor', 'boat-key', '--rode', '0']]) {
+  for (const args of [['set-rode', 'b0a7b0a7-0000-4000-8000-000000000001', '--meters', '0'], ['set-rode', 'b0a7b0a7-0000-4000-8000-000000000001', '--meters', '61'], ['set-rode', 'b0a7b0a7-0000-4000-8000-000000000001', '--meters', 'junk'],
+    ['set-rode', 'b0a7b0a7-0000-4000-8000-000000000001', '--meters', ' '], ['set-rode', 'b0a7b0a7-0000-4000-8000-000000000001'], ['drop-anchor', 'b0a7b0a7-0000-4000-8000-000000000001', '--rode', '0']]) {
     assert.equal((await cli('globe', 'boats', ...args, '--json')).code, 2, args.join(' '));
   }
   assert.equal(requests.length, 0);
@@ -1010,44 +1008,44 @@ test('invalid chain lengths fail before any request', async () => {
 // Added by AI - Main use case: the logbook is read page by page with full readings, and log adds one entry that is never retried.
 test('logbook reads pages with full readings, and log adds one entry without retrying', async () => {
   await signedIn();
-  const listed = await cli('--json', 'globe', 'boats', 'logbook', 'boat-key', '--page', '2');
+  const listed = await cli('--json', 'globe', 'boats', 'logbook', 'b0a7b0a7-0000-4000-8000-000000000001', '--page', '2');
   assert.equal(listed.code, 0, listed.stdout);
-  assert.deepEqual(requests.map(r => [r.method, r.path, r.authorization]), [['GET', '/api/v3/globe_boats/boat-key/logbook?page=2', 'Bearer access-0']]);
+  assert.deepEqual(requests.map(r => [r.method, r.path, r.authorization]), [['GET', '/api/v3/globe_boats/b0a7b0a7-0000-4000-8000-000000000001/logbook?page=2', 'Bearer access-0']]);
   const { globe_boat_id, author, ...fields } = logEntry;
   assert.deepEqual(listed.json().data.logbook, [{ ...fields, author: { name: 'Test Sailor', profile_uuid: 'profile-uuid' } }]);
   assert.deepEqual(listed.json().data.pagination, { current_page: 1, per_page: 100, total_pages: 1, total_entries: 1 });
   assert.doesNotMatch(listed.stdout, /private@example|globe_boat_id/);
-  assert.match((await cli('globe', 'boats', 'logbook', 'boat-key')).stdout,
+  assert.match((await cli('globe', 'boats', 'logbook', 'b0a7b0a7-0000-4000-8000-000000000001')).stdout,
     /TIME \(UTC\)\s+AUTHOR\s+SOURCE\s+LATITUDE \(°\)\s+LONGITUDE \(°\)\s+HEADING \(°\)\s+SOG \(kn\)\s+WIND \(kn\)\s+COMMENT\n2026-12-01T10:00:00Z\s+Test Sailor\s+api\s+50\.10000\s+-5\.00000\s+215\s+6\.2\s+14\.3\s+Passed the Lizard\nPage 1 of 1 · 1 results\n$/);
   for (const [args, body] of [[['--comment', 'Rounded the Lizard'], { comment: 'Rounded the Lizard' }], [[], {}]]) {
     requests = [];
-    const logged = await cli('--json', 'globe', 'boats', 'log', 'boat-key', ...args);
+    const logged = await cli('--json', 'globe', 'boats', 'log', 'b0a7b0a7-0000-4000-8000-000000000001', ...args);
     assert.equal(logged.code, 0, logged.stdout);
-    assert.deepEqual(requests.map(r => [r.method, r.path, r.authorization]), [['POST', '/api/v3/globe_boats/boat-key/logbook', 'Bearer access-0']]);
+    assert.deepEqual(requests.map(r => [r.method, r.path, r.authorization]), [['POST', '/api/v3/globe_boats/b0a7b0a7-0000-4000-8000-000000000001/logbook', 'Bearer access-0']]);
     assert.deepEqual(JSON.parse(requests[0].body), body);
     assert.equal(logged.json().data.entry.comment, body.comment ?? null);
   }
-  assert.match((await cli('globe', 'boats', 'log', 'boat-key', '--comment', 'Rounded the Lizard')).stdout, /COMMENT\n2026-12-01T10:00:00Z.*Rounded the Lizard\n$/);
+  assert.match((await cli('globe', 'boats', 'log', 'b0a7b0a7-0000-4000-8000-000000000001', '--comment', 'Rounded the Lizard')).stdout, /COMMENT\n2026-12-01T10:00:00Z.*Rounded the Lizard\n$/);
   boatSnapshot = { logbookLimit: true };
   requests = [];
-  const limited = await cli('--json', 'globe', 'boats', 'log', 'boat-key');
+  const limited = await cli('--json', 'globe', 'boats', 'log', 'b0a7b0a7-0000-4000-8000-000000000001');
   assert.equal(limited.code, 7);
   assert.equal(limited.json().error.code, 'RATE_LIMITED');
   assert.equal(limited.json().error.message, 'Logbook entry limit reached (24 entries in the last 24 hours)');
   assert.equal(limited.json().error.limit, 24);
   assert.equal(requests.length, 1);
-  assert.match((await cli('globe', 'boats', 'log', 'boat-key')).stderr, /^RATE_LIMITED: Logbook entry limit reached \(24 entries in the last 24 hours\)/);
+  assert.match((await cli('globe', 'boats', 'log', 'b0a7b0a7-0000-4000-8000-000000000001')).stderr, /^RATE_LIMITED: Logbook entry limit reached \(24 entries in the last 24 hours\)/);
 });
 // Added by AI - Edge case: invalid pages and comments fail before any request, and old sessions are asked to log in again.
 test('invalid logbook pages and comments fail before any request, and logbook commands need boat permissions', async () => {
   await signedIn();
   requests = [];
-  for (const args of [['logbook', 'boat-key', '--page', '0'], ['logbook', 'boat-key', '--page', 'two'], ['log', 'boat-key', '--comment', 'x'.repeat(1001)], ['log', '../boat']]) {
+  for (const args of [['logbook', 'b0a7b0a7-0000-4000-8000-000000000001', '--page', '0'], ['logbook', 'b0a7b0a7-0000-4000-8000-000000000001', '--page', 'two'], ['log', 'b0a7b0a7-0000-4000-8000-000000000001', '--comment', 'x'.repeat(1001)], ['log', '../boat']]) {
     assert.equal((await cli('globe', 'boats', ...args, '--json')).code, 2, args.join(' '));
   }
   assert.equal(requests.length, 0);
   await signedIn(false, ['public']);
-  for (const args of [['logbook', 'boat-key'], ['log', 'boat-key']]) {
+  for (const args of [['logbook', 'b0a7b0a7-0000-4000-8000-000000000001'], ['log', 'b0a7b0a7-0000-4000-8000-000000000001']]) {
     const result = await cli('--json', 'globe', 'boats', ...args);
     assert.equal(result.code, 3);
     assert.match(result.json().error.message, /marineverse login again/);
@@ -1057,7 +1055,7 @@ test('invalid logbook pages and comments fail before any request, and logbook co
 test('sail readback failures remain distinct from a rejected write', async () => {
   await signedIn();
   failRead = true;
-  const result = await cli('globe', 'boats', 'lower-sails', 'boat-key', '--json');
+  const result = await cli('globe', 'boats', 'lower-sails', 'b0a7b0a7-0000-4000-8000-000000000001', '--json');
   assert.equal(result.code, 0);
   assert.equal(result.json().data.update_accepted, true);
   assert.equal(result.json().data.verified, false);
@@ -1067,23 +1065,23 @@ test('sail readback failures remain distinct from a rejected write', async () =>
 test('authenticated list, heading and rename read back saved state', async () => {
   await signedIn();
   assert.equal((await cli('--json', 'globe', 'boats', 'list', '--mine')).code, 0);
-  const heading = await cli('--json', 'globe', 'boats', 'set-heading', 'boat-key', '--degrees', '360');
+  const heading = await cli('--json', 'globe', 'boats', 'set-heading', 'b0a7b0a7-0000-4000-8000-000000000001', '--degrees', '360');
   assert.equal(heading.json().data.boat.heading, 0);
   assert.equal(heading.json().data.verified, true);
-  const rename = await cli('--json', 'globe', 'boats', 'rename', 'boat-key', '--name', 'New Boat');
+  const rename = await cli('--json', 'globe', 'boats', 'rename', 'b0a7b0a7-0000-4000-8000-000000000001', '--name', 'New Boat');
   assert.equal(rename.json().data.boat.name, 'New Boat');
   assert.ok(requests.every(r => r.authorization === 'Bearer access-0'));
 });
 test('set-heading with --steering sends heading and steering mode in one update and verifies both', async () => {
   await signedIn();
   requests = [];
-  const result = await cli('--json', 'globe', 'boats', 'set-heading', 'boat-key', '--degrees', '215', '--steering', 'compass');
+  const result = await cli('--json', 'globe', 'boats', 'set-heading', 'b0a7b0a7-0000-4000-8000-000000000001', '--degrees', '215', '--steering', 'compass');
   assert.equal(result.code, 0, result.stdout);
-  assert.deepEqual(requests.map(r => [r.method, r.path]), [['PATCH', '/api/v3/globe_boats/boat-key'], ['GET', '/api/v3/globe_boats/boat-key']]);
+  assert.deepEqual(requests.map(r => [r.method, r.path]), [['PATCH', '/api/v3/globe_boats/b0a7b0a7-0000-4000-8000-000000000001'], ['GET', '/api/v3/globe_boats/b0a7b0a7-0000-4000-8000-000000000001']]);
   assert.deepEqual(JSON.parse(requests[0].body), { boat: { heading: 215, steering_mode: 'compass' } });
   assert.deepEqual([result.json().data.boat.heading, result.json().data.boat.steering_mode, result.json().data.verified], [215, 'compass', true]);
   requests = [];
-  assert.equal((await cli('--json', 'globe', 'boats', 'set-heading', 'boat-key', '--degrees', '215', '--steering', 'autopilot')).code, 2);
+  assert.equal((await cli('--json', 'globe', 'boats', 'set-heading', 'b0a7b0a7-0000-4000-8000-000000000001', '--degrees', '215', '--steering', 'autopilot')).code, 2);
   assert.equal(requests.length, 0);
 });
 test('followed boats list, follow and unfollow use normal login, are not retried, and surface server refusals', async () => {
@@ -1098,43 +1096,41 @@ test('followed boats list, follow and unfollow use normal login, are not retried
   assert.doesNotMatch(listed.stdout, /"id"/);
   const table = await cli('globe', 'boats', 'list', '--followed', '--columns', 'name,owner,latitude,longitude,update-age');
   assert.equal(table.stdout, 'NAME        OWNER        LATITUDE (°)  LONGITUDE (°)  UPDATED (s ago)\nSea Breeze  Skipper Sam  -36.84000     174.76000      600\n');
-  for (const [command, method, followed, text] of [['follow', 'POST', true, 'Following Boat (boat-key).'], ['unfollow', 'DELETE', false, 'Stopped following Boat (boat-key).']]) {
+  for (const [command, method, followed, text] of [['follow', 'POST', true, 'Following Boat (b0a7b0a7-0000-4000-8000-000000000001).'], ['unfollow', 'DELETE', false, 'Stopped following Boat (b0a7b0a7-0000-4000-8000-000000000001).']]) {
     requests = [];
-    const result = await cli('--json', 'globe', 'boats', command, 'boat-key');
+    const result = await cli('--json', 'globe', 'boats', command, 'b0a7b0a7-0000-4000-8000-000000000001');
     assert.equal(result.code, 0, result.stdout);
-    assert.deepEqual(result.json().data, { boat: { uuid: 'boat-key', name: 'Boat', is_followed: followed } });
-    assert.deepEqual(requests.map(r => [r.method, r.path, r.authorization]), [[method, '/api/v3/globe_boats/boat-key/follow', 'Bearer access-0']]);
-    assert.equal((await cli('globe', 'boats', command, 'boat-key')).stdout, `${text}\n`);
+    assert.deepEqual(result.json().data, { boat: { uuid: 'b0a7b0a7-0000-4000-8000-000000000001', name: 'Boat', is_followed: followed } });
+    assert.deepEqual(requests.map(r => [r.method, r.path, r.authorization]), [[method, '/api/v3/globe_boats/b0a7b0a7-0000-4000-8000-000000000001/follow', 'Bearer access-0']]);
+    assert.equal((await cli('globe', 'boats', command, 'b0a7b0a7-0000-4000-8000-000000000001')).stdout, `${text}\n`);
     failure = 503;
     requests = [];
-    assert.equal((await cli('globe', 'boats', command, 'boat-key')).code, 7);
+    assert.equal((await cli('globe', 'boats', command, 'b0a7b0a7-0000-4000-8000-000000000001')).code, 7);
     assert.equal(requests.length, 1);
     failure = undefined;
   }
-  const refused = await cli('--json', 'globe', 'boats', 'follow', 'private-boat');
+  const refused = await cli('--json', 'globe', 'boats', 'follow', 'b0a7b0a7-0000-4000-8000-00000000000f');
   assert.equal(refused.code, 6);
   assert.equal(refused.json().error.code, 'VALIDATION_ERROR');
   assert.match(refused.json().error.message, /invite link on the website/);
-  assert.match((await cli('globe', 'boats', 'follow', 'private-boat')).stderr, /^VALIDATION_ERROR: .*invite link on the website/);
+  assert.match((await cli('globe', 'boats', 'follow', 'b0a7b0a7-0000-4000-8000-00000000000f')).stderr, /^VALIDATION_ERROR: .*invite link on the website/);
 });
-test('boats list needs exactly one of --mine or --followed, and follow commands need login with boat permissions', async () => {
+test('boats list is your own unless you ask for --followed, not both, and follow commands need login with boat permissions', async () => {
   await signedIn();
-  for (const args of [[], ['--mine', '--followed']]) {
-    const result = await cli('globe', 'boats', 'list', ...args);
-    assert.equal(result.code, 2);
-    assert.match(result.stderr, /Choose either --mine or --followed/);
-  }
+  const result = await cli('globe', 'boats', 'list', '--mine', '--followed');
+  assert.equal(result.code, 2);
+  assert.match(result.stderr, /Choose either --mine or --followed/);
   for (const args of [['follow', '../boat'], ['unfollow', 'boat?x=1']]) assert.equal((await cli('globe', 'boats', ...args)).code, 2);
   assert.equal(requests.length, 0);
   await signedIn(false, ['public']);
-  for (const args of [['list', '--followed'], ['follow', 'boat-key'], ['unfollow', 'boat-key']]) {
+  for (const args of [['list', '--followed'], ['follow', 'b0a7b0a7-0000-4000-8000-000000000001'], ['unfollow', 'b0a7b0a7-0000-4000-8000-000000000001']]) {
     const result = await cli('--json', 'globe', 'boats', ...args);
     assert.equal(result.code, 3);
     assert.equal(result.json().error.code, 'AUTH_REQUIRED');
     assert.match(result.json().error.message, /marineverse login again/);
   }
   await new Auth(environment).credentials.remove();
-  for (const args of [['list', '--followed'], ['follow', 'boat-key'], ['unfollow', 'boat-key']]) assert.equal((await cli('globe', 'boats', ...args)).code, 3);
+  for (const args of [['list', '--followed'], ['follow', 'b0a7b0a7-0000-4000-8000-000000000001'], ['unfollow', 'b0a7b0a7-0000-4000-8000-000000000001']]) assert.equal((await cli('globe', 'boats', ...args)).code, 3);
   assert.equal(requests.length, 0);
 });
 test('concurrent expired sessions refresh once and persist rotation securely', async () => {
@@ -1168,13 +1164,13 @@ test('non-JSON HTTP failures retain permission and rate-limit semantics', async 
 });
 test('mutations are never retried after a server failure', async () => {
   await signedIn(); failure = 503;
-  const result = await cli('--json', 'globe', 'boats', 'set-heading', 'boat-key', '--degrees', '215');
+  const result = await cli('--json', 'globe', 'boats', 'set-heading', 'b0a7b0a7-0000-4000-8000-000000000001', '--degrees', '215');
   assert.equal(result.code, 7);
   assert.equal(requests.filter(r => r.method === 'PATCH').length, 1);
 });
 test('readback failure is distinguished from a rejected mutation', async () => {
   await signedIn(); failRead = true;
-  const result = await cli('--json', 'globe', 'boats', 'set-heading', 'boat-key', '--degrees', '215');
+  const result = await cli('--json', 'globe', 'boats', 'set-heading', 'b0a7b0a7-0000-4000-8000-000000000001', '--degrees', '215');
   assert.equal(result.json().data.update_accepted, true);
   assert.equal(result.json().data.verified, false);
   assert.equal(requests.filter(r => r.method === 'PATCH').length, 1);

@@ -41,7 +41,7 @@ test('guest FAQ, history and keyword search preserve content and citations witho
     });
     return { code, output, error };
   };
-  assert.match((await call('faq')).output, /TOPIC.*TITLE.*URL/);
+  assert.match((await call('faq')).output, /TITLE.*URL.*SLUG/);
   assert.equal((await call('faq', '--locale', 'de')).code, 0);
   assert.equal(new URL(requests.at(-1).url, environment.apiUrl).searchParams.get('locale'), 'de');
   const detailed = await call('faq', faq.slug, '--json');

@@ -198,6 +198,18 @@ export class MarineVerseClient {
       races: result.races ? Object.fromEntries(['active', 'past'].map(group => [group,
         array(result.races[group]).map(item => pick(item, ['publicKey', 'entryPublicKey', 'name', 'state', 'finishTime']))])) : undefined };
   }
+  // What a name can mean: the server decides, among what you may see, your own first. Without a login that is what is public.
+  // scope: what the login needs when the answer has to tell what is yours
+  async names(kind: string, name: string, scope?: string) {
+    const path = `/api/v3/names?${new URLSearchParams({ kind, q: name })}`;
+    const signedIn = this.environment.clientId && await this.auth.credentials.read();
+    const result = object(scope || signedIn ? await this.auth.get(path, scope) : await request(`${this.environment.apiUrl}${path}`));
+    const matches = (list: any) => array(list).map(match => {
+      if (typeof match?.id !== 'string' || !/^[A-Za-z0-9_-]+$/.test(match.id) || typeof match.name !== 'string') throw new CliError('INVALID_RESPONSE', 'Expected names with their ids.');
+      return { id: match.id as string, name: match.name as string, about: String(match.about ?? ''), mine: match.mine === true, crew: match.crew === true, followed: match.followed === true };
+    });
+    return { exact: matches(result.exact), partial: matches(result.partial), closest: matches(result.closest), more: result.more === true };
+  }
   // Weather is opt-in: the server adds each boat's `weather_now` estimate within one bounded request.
   async boats(weather = false) {
     const result = object(await this.auth.get(`/api/v3/globe_boats${weather ? '?include=weather' : ''}`));

@@ -2,7 +2,7 @@ import { Command, Option } from 'commander';
 import type { MarineVerseClient } from './client.js';
 import { racingViews, seriesTypes, type RacingMode } from './racing.js';
 import type { TableKind } from './output.js';
-import { exportFleetHostedRace } from './fleet-hosted-export.js';
+import { exportCupRace, exportFleetHostedRace } from './fleet-hosted-export.js';
 import { fleetHostedUrl } from './fleet-hosted-links.js';
 import { fleetHostedRoom, fleetHostedRooms } from './fleet-hosted-rooms.js';
 
@@ -101,6 +101,9 @@ export function registerRacingCommands(program: Command, { invoke, showUrl, tabl
     if (mode === 'fleet-hosted') races.command('export <race-key>').description('Save private race details and a CSV track for each sailor and bot')
       .requiredOption('--out <directory>', 'New or empty output directory')
       .action((key, opts, command) => action(command, client => exportFleetHostedRace(client, key, opts.out)));
+    if (mode === 'multiplayer' || mode === 'drp') races.command('export <race-key>').description('Save race details and a CSV track for each recorded entry')
+      .requiredOption('--out <directory>', 'New or empty output directory')
+      .action((key, opts, command) => action(command, client => exportCupRace(client, mode, key, opts.out)));
     links(races, '<race-key>', (client, key) => client.racing.race(mode, key), 'race');
     if (mode === 'globe') continue;
     const entries = group.command('entries').description('Race entry performance and comparisons'); groups.push(entries);

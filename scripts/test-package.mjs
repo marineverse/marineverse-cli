@@ -34,8 +34,8 @@ try {
     assert.equal(JSON.parse(cli(['skills', 'update', ...args])).data.status, 'updated');
     assert.equal(JSON.parse(cli(['skills', 'uninstall', ...args])).data.status, 'uninstalled');
   }
-  const result = JSON.parse(cli(['--env', 'local', '--json', 'globe', 'boats', 'view-3d', 'test-boat', '--no-browser']));
-  assert.equal(result.data.url, 'http://localhost:3005/globe/boats-profiles/test-boat/3d');
+  const result = JSON.parse(cli(['--env', 'local', '--json', 'globe', 'boats', 'view-3d', 'b0a7b0a7-0000-4000-8000-000000000001', '--no-browser']));
+  assert.equal(result.data.url, 'http://localhost:3005/globe/boats-profiles/b0a7b0a7-0000-4000-8000-000000000001/3d');
   assert.equal(result.data.browser_opened, false);
   assert.equal(cli(['--version']).trim(), expectedVersion);
   console.log('Packed CLI installs and runs independently of the checkout.');

@@ -2,6 +2,8 @@
 
 Setup, login, and requests to inspect a boat do not imply permission to change it. Once the user has requested a specific change, use the same environment and verify the intended UUID in their owned/crewed boat list. Ask only if the target or change is ambiguous.
 
+BOAT_UUID can also be the full name of one of their boats, in quotes. A part of a name is refused, and so is a name that two boats have.
+
 ```sh
 marineverse globe boats set-heading BOAT_UUID --degrees 215 --json
 marineverse globe boats raise-sails BOAT_UUID --json

@@ -46,7 +46,7 @@ test('guest racing discovery uses public GETs and preserves points, stats, legs 
     assert.equal(result.data.races[0].id, undefined);
     assert.equal(result.data.races[0].entries[0].key, undefined);
     assert.equal(result.data.races[0].entries[0].race_time_seconds, 81.25);
-    assert.match((await call('leagues', 'list')).output, /LEAGUE KEY.*NAME/);
+    assert.match((await call('leagues', 'list')).output, /NAME.*KEY\n/);
     assert.match((await call('multiplayer', 'races', 'show', 'race-one')).output, /Fixture race[\s\S]*POINTS[\s\S]*A close race/);
     assert.equal((await call('drp', 'races', 'summary', 'race-one', '--json')).data.race.ai_summary, 'A close race.');
     assert.equal((await call('drp', 'entries', 'stats', 'entry-one', '--json')).data.entry.stats.max_speed, 8.9);
@@ -466,8 +466,8 @@ test('globe hall of fame reads both rankings anonymously and prints them as tabl
       races: [{ publicKey: 'globe-one', name: 'Fixture Globe race', position: 1 }] });
     assert.deepEqual(result.data.corinthian_trophy, [{ boat: { uuid: 'boat-three', name: 'Fixture Finisher', countryCode: 'NZ' }, racesFinished: 12 }]);
     const output = (await call('globe', 'hall-of-fame')).output;
-    assert.match(output, /Hall of Fame[\s\S]*BOAT\s+BOAT UUID\s+COUNTRY\s+1ST\s+2ND\s+3RD\nFixture Winner\s+boat-one\s+NZ\s+2\s+1\s+0/);
-    assert.match(output, /Corinthian Trophy[\s\S]*FINISHED\nFixture Finisher\s+boat-three\s+NZ\s+12/);
+    assert.match(output, /Hall of Fame[\s\S]*BOAT\s+COUNTRY\s+1ST\s+2ND\s+3RD\s+UUID\nFixture Winner\s+NZ\s+2\s+1\s+0\s+boat-one/);
+    assert.match(output, /Corinthian Trophy[\s\S]*FINISHED\s+UUID\nFixture Finisher\s+NZ\s+12\s+boat-three/);
     assert.ok(requests.every(request => request.url === 'https://api.example.test/api/v3/racing/globe/hall-of-fame' && request.authorization === null));
   } finally { globalThis.fetch = original; }
 });

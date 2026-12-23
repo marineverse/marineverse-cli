@@ -17,6 +17,18 @@ marineverse login
 
 Public races and boat profiles do not require login. In the checkout examples below, replace `node ./bin/marineverse.js` with `marineverse` when using the installed package.
 
+## Names, search and short forms
+
+```sh
+marineverse search open boat              # Finds commands by what you want to do
+marineverse open boat "MV Club Boat"      # Also open race <name> and open club <name>
+marineverse open boat club                # A part of the name is enough to read or open
+marineverse boats                         # Your boats. Also races, and clubs for your clubs
+marineverse globe boats set-heading "MV Club Boat" --degrees 215
+```
+
+Boats, Globe races, clubs, feedback boards, series and leagues can be named instead of giving the uuid, key or slug. Other races need their key. When several match, the CLI lists them and exits with `AMBIGUOUS` (code 2); with `--json` they are in `error.matches`, each with `id`, `name` and `about`. When none does, `NOT_FOUND` names the closest. Commands that change something need the uuid or the full name of exactly one thing. The server looks among everything you may see, your own first. A uuid never needs an extra request. On a screen, a line after the result suggests what to do next; it is not in `--json` or in a pipe.
+
 ## Set up with your agent
 
 Give Codex or Claude Code [the MarineVerse CLI skill](skills/marineverse-cli/SKILL.md) and ask:
@@ -141,6 +153,7 @@ marineverse racing drp races show RACE_KEY --json
 marineverse racing drp races leaderboard RACE_KEY
 marineverse racing drp races summary RACE_KEY
 marineverse racing drp races stats RACE_KEY
+marineverse racing drp races export RACE_KEY --out ./race
 marineverse racing drp entries show ENTRY_KEY --json
 marineverse racing drp entries legs ENTRY_KEY
 marineverse racing drp entries compare ENTRY_KEY OTHER_ENTRY_KEY --json
@@ -152,6 +165,8 @@ marineverse racing globe hall-of-fame
 `globe hall-of-fame` prints two top-10 Globe race rankings: the Hall of Fame (podium finishes, ranked by wins, then second places, then third places) and the Corinthian Trophy (races sailed to the finish). JSON also lists each Hall of Fame boat's podium races with their public keys.
 
 Multiplayer supports the same race and entry commands. Entry `stats` and `maneuvers` read individual performance sections. Comparisons return the two entries, their real stat differences, race legs and a visual comparison link. Race details return existing AI summaries when visible; comparisons do not return stored AI reports. Reading results never generates a summary. Preserve server ranking order, points, handicaps and penalties. Race times and numeric leg start/end timestamps are seconds, speeds knots and recorded leg distances meters; JSON preserves precision and missing values. Human leg duration uses numeric end minus start, or explicit `duration_seconds`, labelled `s`. Raw `duration` is shown as recorded with units unspecified and stays unchanged in JSON.
+
+`races export` saves race.json and a CSV track for each ranked entry with a recording, across all result pages. Entries without a recording stay in race.json without a `file`. Daily races can be exported once their results are revealed.
 
 DRP rankings support `--type rating|wins|streaks`; `--date YYYY-MM-DD` selects a rating date. Multiplayer rankings support `--type rating|participation`, with `--days 30` for recent participation. Rankings support country, region, subregion, state and city filters. Listings and rankings support `--page` for more history. `multiplayer schedule` reads the MarineVerse API's regular community sessions with their local times, IANA time zones, next UTC starts and volunteers. Public discovery needs no login. League, race, series and tournament reads use a saved session when present to include permitted personal context. Premium unrevealed DRP opponents' results stay hidden; Intro can expose basic live standings, but opponents' detailed analytics remain restricted until reveal. A saved login can reveal your own entry.
 

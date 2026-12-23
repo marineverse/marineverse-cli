@@ -33,6 +33,15 @@ export class ClubsClient {
       pending_requests: result.pending_requests.map((entry: any) => ({ club: publicClub(entry?.club), ...pending(entry) })) };
   }
 
+  // Public, by uuid or slug
+  async show(club: string) {
+    const key = identifier(club);
+    const path = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(club) ? key : `slug/${key}`;
+    const found = (await request(`${this.apiUrl}/api/v2/sailing-clubs/${path}`))?.club;
+    if (!found || typeof found.canonicalUrl !== 'string') throw new CliError('INVALID_RESPONSE', 'Expected a sailing club.');
+    return { club: publicClub({ ...found, description: found.description ?? '', url: found.canonicalUrl, type: found.clubType, country_code: found.countryCode, join_policy: found.joinPolicy }) };
+  }
+
   async join(club: string, message?: string) {
     const key = identifier(club);
     if (message !== undefined && (!message.trim() || message.length > 10000)) usage('--message must contain 1–10000 characters.');

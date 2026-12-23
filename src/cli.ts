@@ -11,6 +11,9 @@ import { feedbackFilters, feedbackSorts, roadmapFilters } from './feedback.js';
 import { marineverseLinks } from './links.js';
 import { registerRacingCommands } from './racing-commands.js';
 import { registerMapEditorCommands } from './map-editor-commands.js';
+import { findByName, isGiven, matchLines, mayBeKey, nameable, type Nameable } from './names.js';
+import { expandShort, searchCommands, SHORT_FORMS_HELP, unknownCommand, type KnownCommand } from './find-command.js';
+import { nextCommands } from './next.js';
 
 export interface Services {
   client: (environment: Environment) => MarineVerseClient;
@@ -22,11 +25,23 @@ export interface Services {
   isInteractive?: () => boolean;
   chooseLoginMethod?: () => Promise<LoginMethod | undefined>;
   confirmDeviceLogin?: () => Promise<boolean>;
+  // Whether someone reads stdout on a screen: only then it says what makes sense next
+  onScreen?: () => boolean;
 }
 const defaults: Services = { client: environment => new MarineVerseClient(environment), stdout: message => process.stdout.write(message), stderr: message => process.stderr.write(message) };
 
 export function createServices(overrides: Partial<Services> = {}): Services {
   return { ...defaults, ...overrides };
+}
+
+// A command as it is typed after the program's name
+const pathOf = (command: Command): string => command.parent ? `${pathOf(command.parent)} ${command.name()}`.trim() : '';
+const onScreen = (services: Services) => services.onScreen ? services.onScreen() : services.stdout === defaults.stdout && !!process.stdout.isTTY;
+
+function commandsOf(group: Command): KnownCommand[] {
+  return group.commands.flatMap(command => command.commands.length ? commandsOf(command) : [{ command: pathOf(command), description: command.description(),
+    usage: [pathOf(command), ...command.registeredArguments.map(argument => { const name = `${argument.name()}${argument.variadic ? '...' : ''}`; return argument.required ? `<${name}>` : `[${name}]`; })].join(' '),
+    aliases: [...command.aliases(), ...command.parent!.aliases()] }]);
 }
 
 export interface ApplicationOptions {
@@ -72,10 +87,18 @@ function registerFeatureCommands(program: Command, services: Services): void {
     const columns = kind ? validateColumns(kind, command.opts().columns) : undefined;
     const environment = await resolveEnvironment(options);
     const data = await action(services.client(environment));
-    if (data !== undefined) services.stdout(options.json ? `${JSON.stringify({ schema_version: 1, data, meta: { environment: environment.name } })}\n` : `${human(data, columns)}\n`);
+    if (data === undefined) return;
+    services.stdout(options.json ? `${JSON.stringify({ schema_version: 1, data, meta: { environment: environment.name } })}\n` : `${human(data, columns)}\n`);
+    suggest(command, data);
   };
   // Positional arguments are captured by each handler; execution remains shared.
   const invoke = async (command: Command, action: (client: MarineVerseClient) => Promise<unknown>) => execute(action)(command.opts(), command);
+  const suggest = (command: Command, data: unknown) => {
+    if (command.optsWithGlobals().json || !onScreen(services)) return;
+    const given = Object.fromEntries(command.registeredArguments.map((argument, index) => [argument.name(), command.processedArgs[index]]));
+    const lines = nextCommands(pathOf(command), data, given);
+    if (lines.length) services.stdout(`Next: ${lines.map(line => `${program.name()} ${line}`).join(' · ')}\n`);
+  };
   const showUrl = async (command: Command, url: string, browser: boolean, meta: { environment?: string } = {}) => {
     if (browser) {
       try { await (services.openBrowser || openBrowser)(url); }
@@ -84,6 +107,7 @@ function registerFeatureCommands(program: Command, services: Services): void {
     services.stdout(command.optsWithGlobals().json
       ? `${JSON.stringify({ schema_version: 1, data: { url, browser_opened: browser }, meta })}\n`
       : `${url}\n`);
+    suggest(command, undefined);
   };
   const browserCommand = (group: Command, signature: string, description: string, path: (...keys: string[]) => string) => {
     group.command(signature).description(description).option('--no-browser', 'Print the URL without opening a browser')
@@ -99,6 +123,18 @@ function registerFeatureCommands(program: Command, services: Services): void {
       });
   };
   registerRacingCommands(program, { invoke, showUrl, tableCommand });
+  // Only your own entries can be listed, so that is what a list without --mine means
+  for (const mode of ['multiplayer', 'drp']) {
+    const list = ['racing', mode, 'entries', 'list'].reduce<Command>((group, name) => group.commands.find(command => command.name() === name)!, program);
+    list.options.find(option => option.long === '--mine')!.makeOptionMandatory(false).default(true);
+    list.setOptionValueWithSource('mine', true, 'default');
+  }
+  program.command('search <words...>').description('Find commands by what you want to do, such as: search open boat')
+    .action((words: string[], _opts, command) => {
+      const query = words.join(' ');
+      const commands = searchCommands(query, commandsOf(program)).map(({ command: name, usage: typed, description }) => ({ command: name, usage: typed, description }));
+      services.stdout(command.optsWithGlobals().json ? `${JSON.stringify({ schema_version: 1, data: { query, commands }, meta: {} })}\n` : `${human({ commands })}\n`);
+    });
   const links = program.command('links').description('List, print, or open useful MarineVerse links');
   const listLinks = (_opts: unknown, command: Command) => {
     const data = { links: marineverseLinks };
@@ -259,11 +295,18 @@ function registerFeatureCommands(program: Command, services: Services): void {
   const clubs = program.command('groups').alias('clubs').description('Find sailing clubs and schools, and manage your memberships');
   clubs.command('list').alias('my').description('List your memberships and pending join requests')
     .action(execute(client => client.clubs.list()));
-  clubs.command('join <club>').description('Join a club or request approval using its UUID or slug')
+  clubs.command('join <club>').description('Join a club or request approval, by its full name, slug or UUID')
     .option('--message <text>', 'Message for the club approving your request')
     .action((club, opts, command) => invoke(command, client => client.clubs.join(club, opts.message)));
-  clubs.command('leave <club>').description('Leave a club using its UUID or slug')
+  clubs.command('leave <club>').description('Leave a club, by its full name, slug or UUID')
     .action((club, _opts, command) => invoke(command, client => client.clubs.leave(club)));
+  clubs.command('show <club>').description('Read about a club: place, website and how to join').action((club, _opts, command) => invoke(command, client => client.clubs.show(club)));
+  clubs.command('open <club>').description('Open a club’s page on the website').option('--no-browser', 'Print the URL without opening a browser')
+    .action((club, opts, command) => invoke(command, async client => {
+      // Its address depends on what kind of club it is
+      await showUrl(command, new URL(new URL((await client.clubs.show(club)).club.url).pathname, client.environment.webUrl).href, opts.browser, { environment: client.environment.name });
+      return undefined;
+    }));
   clubs.command('search [query]').description('Search names, short names or cities, or find nearby clubs')
     .option('--latitude <degrees>', 'Centre latitude in degrees', Number)
     .option('--longitude <degrees>', 'Centre longitude in degrees', Number)
@@ -323,9 +366,9 @@ function registerFeatureCommands(program: Command, services: Services): void {
   browserCommand(boats, 'view-3d <boat-uuid>', 'Open the boat’s 3D view on the website', key => `/globe/boats-profiles/${key}/3d`);
   tableCommand(boats.command('profile <boat-uuid>'), 'boats').description('View a public boat profile without login').action((uuid, opts, command) => invoke(command, client => client.profile(uuid)));
   // Weather is fetched only when a weather column is requested.
-  tableCommand(boats.command('list'), 'boats').option('--mine', 'List boats you own or crew').option('--followed', 'List active boats you follow, newest activity first (up to 100)')
+  tableCommand(boats.command('list'), 'boats').description('List your boats, or the ones you follow').option('--mine', 'List boats you own or crew (default)').option('--followed', 'List active boats you follow, newest activity first (up to 100)')
     .action((opts, command) => {
-      if (!opts.mine === !opts.followed) usage('Choose either --mine or --followed.');
+      if (opts.mine && opts.followed) usage('Choose either --mine or --followed.');
       return invoke(command, client => opts.followed ? client.followedBoats() : client.boats(
         String(opts.columns ?? '').split(',').some(column => ['wind', 'wind-dir', 'current', 'wave'].includes(column.trim()))));
     });
@@ -342,7 +385,7 @@ function registerFeatureCommands(program: Command, services: Services): void {
   boats.command('log <boat-uuid>').description('Add a logbook entry with the boat’s readings at this moment (24 per boat per 24 hours, 100 with Pro)')
     .option('--comment <text>', 'Comment, up to 1000 characters')
     .action((uuid, opts, command) => invoke(command, client => client.logEntry(uuid, opts.comment)));
-  tableCommand(boats.command('set-heading <boat-uuid>'), 'boats').requiredOption('--degrees <number>', 'Heading from 0 through 360 (360 becomes 0)')
+  tableCommand(boats.command('set-heading <boat-uuid>'), 'boats').description('Steer to a heading').requiredOption('--degrees <number>', 'Heading from 0 through 360 (360 becomes 0)')
     .addOption(new Option('--steering <mode>', 'Also set the steering mode in the same update').choices(['compass', 'wind', 'destination']))
     .action((uuid, opts, command) => {
       const heading = Number(opts.degrees);
@@ -428,6 +471,42 @@ function registerFeatureCommands(program: Command, services: Services): void {
     group.action(() => { group.outputHelp(); });
     group.helpCommand(true);
   }
+  const describe = (command: Command) => {
+    command.registeredArguments.forEach(argument => {
+      const kind = nameable(pathOf(command), argument.name());
+      if (kind) argument.description = `${kind.id}, or ${kind.reads ? 'the name or a part of it' : 'the full name'}`;
+    });
+    command.commands.forEach(describe);
+  };
+  program.commands.forEach(describe);
+  program.addHelpText('after', `\nFind a command: ${program.name()} search open boat\n${SHORT_FORMS_HELP}\nBoats, Globe races, clubs, boards, series and leagues can be named: ${program.name()} open boat "MV Club Boat"`);
+}
+
+// The arguments with short forms written out, after the options of the program itself
+function writtenOut(argv: string[], program: Command): string[] {
+  let at = 2;
+  while (at < argv.length && argv[at]!.startsWith('-')) at += ['--env', '--api-url'].includes(argv[at]!) ? 2 : 1;
+  const words = argv.slice(at);
+  const taken = program.commands.some(command => command.name() === words[words[0] === 'help' ? 1 : 0]); // by an application's own
+  if (taken && words[0] !== 'help') return argv;
+  const whole = taken ? words : expandShort(words);
+  // Commander's help knows one word: help globe boats is globe boats --help
+  return [...argv.slice(0, at), ...(whole[0] === 'help' && whole.length > 2 ? [...whole.slice(1), '--help'] : whole)];
+}
+
+// What was typed for a command that isn't there: up to the wrong word, and all of it. undefined when that isn't what was wrong
+function mistyped(argv: string[], program: Command): [string, string[]] | undefined {
+  const typed: string[] = [];
+  let group = program;
+  const words = argv.slice(2).filter(value => !value.startsWith('-'));
+  for (const word of words) {
+    const next = group.commands.find(command => command.name() === word || command.aliases().includes(word));
+    typed.push(word);
+    if (!next) return [typed.join(' '), words.slice(0, 6)];
+    if (!next.commands.length) return undefined;
+    group = next;
+  }
+  return undefined;
 }
 
 export function createProgram(services: Services = defaults, application: ApplicationOptions = {}): Command {
@@ -440,11 +519,45 @@ export function createProgram(services: Services = defaults, application: Applic
   return program;
 }
 
+// The uuid or key of a name. Says which one it was, as the answer of open or log doesn't
+async function lookUp(kind: Nameable, value: string, client: MarineVerseClient, services: Services, json: unknown): Promise<string> {
+  const { id, name } = await findByName(client, kind, value);
+  if (!json && id !== value) services.stderr(`${kind.one[0]!.toUpperCase()}${kind.one.slice(1)}: ${safe(name)} (${id})\n`);
+  return id;
+}
+
 export async function run(argv: string[], services: Services = defaults, application: ApplicationOptions = {}): Promise<number> {
   try {
     const program = createProgram(services, application);
     if (argv.length <= 2) { program.outputHelp(); return 0; }
-    await program.parseAsync(argv);
+    const line = writtenOut(argv, program);
+    // One word that can be a key was tried as one. It is a name when there is no such key
+    let tried: { kind: Nameable; value: string; index: number; client: MarineVerseClient } | undefined;
+    let named: { index: number; id: string } | undefined;
+    const withNames = (parsed: Command) => parsed.hook('preAction', async (_program, command) => {
+      for (const [index, argument] of command.registeredArguments.entries()) {
+        const value = command.processedArgs[index];
+        const kind = typeof value === 'string' ? nameable(pathOf(command), argument.name()) : undefined;
+        if (named?.index === index) command.processedArgs[index] = named.id;
+        else if (kind && !isGiven(kind, value)) {
+          const client = services.client(await resolveEnvironment(command.optsWithGlobals() as GlobalOptions));
+          if (mayBeKey(kind, value)) tried = { kind, value, index, client };
+          else command.processedArgs[index] = await lookUp(kind, value, client, services, command.optsWithGlobals().json);
+        }
+      }
+    });
+    try { await withNames(program).parseAsync(line); }
+    catch (error) {
+      if (error instanceof CommanderError && ['commander.unknownCommand', 'commander.excessArguments'].includes(error.code)) {
+        const typed = mistyped(line, program);
+        if (typed) usage(unknownCommand(...typed, commandsOf(program)));
+      }
+      if (!tried || !(error instanceof CliError) || error.code !== 'NOT_FOUND') throw error;
+      const id = await lookUp(tried.kind, tried.value, tried.client, services, argv.includes('--json'));
+      if (id === tried.value) throw error;
+      named = { index: tried.index, id };
+      await withNames(createProgram(services, application)).parseAsync(line);
+    }
     return 0;
   }
   catch (error) {
@@ -456,8 +569,8 @@ export async function run(argv: string[], services: Services = defaults, applica
         ? new CliError('FILESYSTEM_ERROR', `A local file operation failed (${errno(error)}${typeof syscall === 'string' && /^[a-z]+$/.test(syscall) ? ` during ${syscall}` : ''}). Check permissions under ${configDir()}.`, 2)
         : new CliError('INTERNAL_ERROR', 'Operation failed. Check your configuration and credential store.');
     const message = application.name ? failure.message.replace(/\bmarineverse (?=login\b|auth\b)/g, `${application.name} `) : failure.message;
-    if (argv.includes('--json')) services.stdout(`${JSON.stringify({ schema_version: 1, error: { code: failure.code, message, retry_after_seconds: failure.retryAfterSeconds, diagnostics: failure.diagnostics, limit: failure.limit, problems: failure.problems } })}\n`);
-    else services.stderr(`${failure.code}: ${safe(message)}${failure.diagnostics ? ` (${failure.diagnostics.cause}; ${failure.diagnostics.stage}; ${failure.diagnostics.elapsed_ms}ms; ${failure.diagnostics.attempts} attempts${failure.diagnostics.request_id ? `; request ${failure.diagnostics.request_id}` : ''})` : ''}\n`);
+    if (argv.includes('--json')) services.stdout(`${JSON.stringify({ schema_version: 1, error: { code: failure.code, message, retry_after_seconds: failure.retryAfterSeconds, diagnostics: failure.diagnostics, limit: failure.limit, problems: failure.problems, matches: failure.matches, more: failure.more || undefined } })}\n`);
+    else services.stderr(`${failure.code}: ${safe(message)}${failure.diagnostics ? ` (${failure.diagnostics.cause}; ${failure.diagnostics.stage}; ${failure.diagnostics.elapsed_ms}ms; ${failure.diagnostics.attempts} attempts${failure.diagnostics.request_id ? `; request ${failure.diagnostics.request_id}` : ''})` : ''}\n${failure.code === 'AMBIGUOUS' ? `${matchLines(failure.matches ?? [], failure.more).join('\n')}\n` : ''}`);
     return failure.exitCode;
   }
 }

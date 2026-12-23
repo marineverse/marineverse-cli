@@ -26,7 +26,7 @@ const fields = new Set([
   'race_format', 'sailing_instructions', 'countdown_seconds',
   'public_key', 'race_public_key', 'entry_public_key', 'league_public_key', 'entry_public_keys', 'name', 'description', 'boat_model', 'simulation_mode', 'requires_sailing_pass', 'parent', 'child_leagues',
   'created_at', 'finished', 'state', 'entries_count', 'start_time', 'end_time', 'reveal_time', 'results_available', 'analytics_available', 'entries', 'other_entries', 'current_user_entry', 'just_better_entry', 'entries_pagination',
-  'race_time_seconds', 'time_without_handicap_seconds', 'penalty_seconds', 'handicap', 'handicap_allowance', 'in_progress', 'dnf', 'position', 'country_code', 'profile_uuid', 'profile_image_url', 'sail_number', 'is_mine',
+  'race_time_seconds', 'time_without_handicap_seconds', 'penalty_seconds', 'handicap', 'handicap_allowance', 'in_progress', 'dnf', 'dns', 'position', 'country_code', 'profile_uuid', 'profile_image_url', 'sail_number', 'is_mine',
   'points', 'points_change', 'rating', 'wins', 'streak', 'races_count', 'unique_races_count', 'total_points_formula', 'stats', 'legs', 'maneuvers', 'ai_summary', 'links', 'web', 'map_2d', 'map_3d', 'chart',
   'start_speed', 'start_delay', 'max_speed', 'first_mark_time', 'first_mark_speed', 'finish_line_speed', 'num_tacks', 'num_gybes', 'avg_speed', 'avg_vmg', 'distance_traveled', 'duration_seconds', 'game_time',
   'metric', 'first', 'second', 'difference', 'duration_difference_seconds', 'start_date', 'end_date', 'threshold', 'races', 'series', 'league', 'pagination', 'current_page', 'per_page', 'total_pages', 'total_entries',
@@ -166,6 +166,11 @@ export class RacingClient {
   async entry(mode: RacingMode, key: string) {
     const result = await this.get(`/${mode}/entries/${racingKey(key)}`, mode === 'fleet-hosted', true);
     return { entry: resource(result.entry) };
+  }
+  // The public entry behind the website's entry page. It carries signed recording links, so only the export reads it.
+  async recording(mode: 'multiplayer' | 'drp', key: string) {
+    const path = mode === 'drp' ? 'offline-race' : 'adhoc-race';
+    return object((await request(`${this.environment.apiUrl}/api/v2/marineverse-cup/${path}/entry/${racingKey(key)}`)).entry);
   }
   async entries(mode: RacingMode, options: { mine?: boolean; page?: number; since?: string; race?: string }) {
     if (!options.mine) usage('Use --mine to read your race entry history.');
