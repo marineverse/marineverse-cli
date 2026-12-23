@@ -1,5 +1,5 @@
 // Areas of open water for the map editor: finding them in OpenStreetMap (Overpass), simplifying, measuring, and our GeoJSON files.
-// Ported from marineverse-frontend/src/utils/mapEditorGeometry.mjs as it was on 2026-12-22; a fix there usually belongs here too.
+// Ported from marineverse-frontend/src/utils/mapEditorGeometry.mjs as it was on 2026-12-22 (simplifying: 2026-12-23); a fix there usually belongs here too.
 // Shapes are GeoJSON Polygons ([lng, lat]).
 import { CliError } from './errors.js';
 
@@ -182,33 +182,82 @@ export const waterFeature = ({ id, name, kind, coordinates }: WaterArea) => (
 
 // ---- Simplify and measure ----
 
-// Fewer points, moving the edge by at most metres (Douglas-Peucker). A ring too small for that keeps its points.
+// A ring's points know their neighbours. at: in metres. passed: the points that went between this one and the next
+interface RingPoint { position: Point; at: Point; previous: RingPoint; next: RingPoint; passed: RingPoint[]; gone: boolean }
+
+// Fewer points, moving the edge by at most metres. Visvalingam's method with weighted areas, as mapshaper does it by default: the
+// points that matter least go first, sharp ones sooner than flat ones. A point stays when the outline would cross itself without it.
+// A ring keeps at least 4 points, so that a small pond doesn't become a triangle. The website also keeps points where the edge meets our water, which isn't known here.
 export function simplifyPolygon(coordinates: Ring[], metres: number): Ring[] {
-  return metres ? coordinates.map(ring => simplifyRing(ring, metres)) : coordinates;
+  if (!metres) return coordinates;
+  const [originLng, originLat] = coordinates[0]![0]!;
+  const rings = coordinates.map(ring => {
+    const points = ring.slice(0, -1).map(position => ({ position, passed: [], gone: false,
+      at: [(position[0] - originLng) * METRES_PER_DEGREE * cos(originLat), (position[1] - originLat) * METRES_PER_DEGREE] }) as unknown as RingPoint);
+    points.forEach((point, i) => { point.next = points[(i + 1) % points.length]!; point.next.previous = point; });
+    return { points, left: points.length };
+  });
+  const cells = cellsOf(rings.flatMap(({ points }) => points));
+  const canGo = (point: RingPoint) => {
+    const { previous, next } = point;
+    return [...previous.passed, point, ...point.passed].every(({ at }) => distanceToSegment(at, previous.at, next.at) <= metres)
+      && !cells.around([previous.at, point.at, next.at]).some(other => !other.gone && ![previous, point, next].includes(other)
+        && !samePoint(other.at, previous.at) && !samePoint(other.at, next.at) && inTriangle(other.at, previous.at, point.at, next.at));
+  };
+  for (let goneNow = 1; goneNow;) {
+    goneNow = 0;
+    const touched = new Set<RingPoint>(); // their size has changed: for the next round
+    rings.flatMap(ring => ring.points.filter(point => !point.gone).map(point => ({ ring, point, size: weightedSize(point) })))
+      .filter(({ size }) => size <= metres).sort((one, other) => one.size - other.size).forEach(({ ring, point }) => {
+        if (ring.left <= 4 || touched.has(point) || !canGo(point)) return;
+        const { previous, next } = point;
+        previous.passed = [...previous.passed, point, ...point.passed];
+        previous.next = next;
+        next.previous = previous;
+        point.gone = true;
+        ring.left -= 1;
+        goneNow += 1;
+        touched.add(previous).add(next);
+      });
+  }
+  return rings.map(({ points }) => {
+    const kept = points.filter(point => !point.gone).map(({ position }) => position);
+    return [...kept, kept[0]!];
+  });
 }
 
-function simplifyRing(ring: Ring, metres: number): Ring {
-  const [originLng, originLat] = ring[0]!;
-  const flat = ring.map(([lng, lat]): Point => [(lng - originLng) * METRES_PER_DEGREE * cos(originLat), (lat - originLat) * METRES_PER_DEGREE]);
-  // Split at the point farthest from the start, as a closed ring has no two ends
-  const far = flat.reduce((best, p, i) => Math.hypot(...p) > Math.hypot(...flat[best]!) ? i : best, 0);
-  const keep = new Set([0, far, ring.length - 1]);
-  const spans: [number, number][] = [[0, far], [far, ring.length - 1]];
-  while (spans.length) {
-    const [from, to] = spans.pop()!;
-    let worst = 0;
-    let index = from;
-    for (let i = from + 1; i < to; i++) {
-      const distance = distanceToSegment(flat[i]!, flat[from]!, flat[to]!);
-      if (distance > worst) { worst = distance; index = i; }
-    }
-    if (worst > metres) {
-      keep.add(index);
-      spans.push([from, index], [index, to]);
-    }
-  }
-  const simplified = ring.filter((_, i) => keep.has(i));
-  return simplified.length > 3 ? simplified : ring;
+// How much a point matters, in metres to compare with a distance: from the triangle with its neighbours (mapshaper's numbers)
+function weightedSize({ at: [x, y], previous: { at: [ax, ay] }, next: { at: [bx, by] } }: RingPoint): number {
+  const [dax, day, dbx, dby] = [ax - x, ay - y, bx - x, by - y];
+  const lengths = Math.hypot(dax, day) * Math.hypot(dbx, dby);
+  return lengths && Math.sqrt(Math.abs(dax * dby - day * dbx) / 2 * (1 - 0.7 * (dax * dbx + day * dby) / lengths)) * 0.65;
+}
+
+function inTriangle(point: Point, a: Point, b: Point, c: Point): boolean {
+  const side = ([px, py]: Point, [qx, qy]: Point) => (qx - px) * (point[1] - py) - (qy - py) * (point[0] - px);
+  const sides = [side(a, b), side(b, c), side(c, a)];
+  return sides.every(v => v >= 0) || sides.every(v => v <= 0);
+}
+
+// The points by square of the map. around(corners): those in the squares that a shape with these corners can touch
+function cellsOf(points: RingPoint[]) {
+  const corner = (pick: (...values: number[]) => number) => points.map(({ at }) => at).reduce((a, b): Point => [pick(a[0], b[0]), pick(a[1], b[1])]);
+  const [least, most] = [corner(Math.min), corner(Math.max)];
+  const size = Math.max(most[0] - least[0], most[1] - least[1]) / Math.sqrt(points.length) || 1;
+  const cell = (value: number) => Math.floor(value / size);
+  const cells = new Map<string, RingPoint[]>();
+  points.forEach(point => {
+    const key = `${cell(point.at[0])},${cell(point.at[1])}`;
+    if (!cells.has(key)) cells.set(key, []);
+    cells.get(key)!.push(point);
+  });
+  return { around: (corners: Point[]): RingPoint[] => {
+    const from = (axis: 0 | 1) => cell(Math.max(least[axis], Math.min(...corners.map(corner => corner[axis]))));
+    const to = (axis: 0 | 1) => cell(Math.min(most[axis], Math.max(...corners.map(corner => corner[axis]))));
+    const found: RingPoint[] = [];
+    for (let x = from(0); x <= to(0); x += 1) for (let y = from(1); y <= to(1); y += 1) found.push(...(cells.get(`${x},${y}`) || []));
+    return found;
+  } };
 }
 
 function distanceToSegment([x, y]: Point, [ax, ay]: Point, [bx, by]: Point): number {

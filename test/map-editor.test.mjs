@@ -649,9 +649,26 @@ test('water from OpenStreetMap: rings join, the box cuts, ids stay the same, and
 test('simplify keeps outlines closed and close; a hole is not counted as area', () => {
   const circle = Array.from({ length: 361 }, (_, i) => [Math.cos(i % 360 * Math.PI / 180) * 0.01, Math.sin(i % 360 * Math.PI / 180) * 0.01]);
   const [simple] = simplifyPolygon([circle], 5);
-  assert.ok(countPoints([simple]) < 100);
+  assert.ok(countPoints([simple]) < 150);
   assert.deepEqual(simple[0], simple.at(-1));
   assert.ok(Math.abs(polygonAreaKm2([simple]) / polygonAreaKm2([circle]) - 1) < 0.02);
   assert.equal(simplifyPolygon([square(0, 0, 0.0001)], 500)[0].length, 5);
   assert.ok(Math.abs(polygonAreaKm2([square(0, 0, 0.01), square(0.004, 0.004, 0.002)]) - 1.2392 * 0.96) < 0.001);
+});
+
+test('simplify never lets a narrow winding channel cross itself', () => {
+  const bank = offset => Array.from({ length: 120 }, (_, i) => [i * 0.0001, Math.sin(i / 4) * 0.0008 + (i % 2) * 0.00003 + offset]);
+  const channel = [...bank(0), ...bank(0.00005).reverse()]; // about 5 m wide
+  channel.push(channel[0]);
+  const side = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+  const crossings = ring => {
+    const edges = ring.slice(1).map((end, i) => [ring[i], end]);
+    return edges.flatMap(([a, b], i) => edges.slice(i + 1).filter(([c, d]) => side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0)).length;
+  };
+  assert.equal(crossings(channel), 0);
+  for (const metres of [5, 10, 20]) {
+    const [simple] = simplifyPolygon([channel], metres);
+    assert.ok(simple.length < channel.length);
+    assert.equal(crossings(simple), 0);
+  }
 });
