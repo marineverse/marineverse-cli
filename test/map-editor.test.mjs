@@ -131,7 +131,7 @@ test('status shows what may be edited, where, and the limits; without a permissi
   assert.equal(requests[0].authorization, 'Bearer access');
   assert.deepEqual((await editor('status', '--json')).json().data.map_editor, status);
   answers['map-editor'] = [200, { ...status, permissions: [{ level: 'apply', kinds: ['land'], whole_world: true, region: null }], admin: true }];
-  assert.match((await editor('status')).stdout, /as an admin\n {2}Apply changes to open water, in:\n {4}everywhere/);
+  assert.match((await editor('status')).stdout, /as an admin\n {2}Apply changes to water and land, in:\n {4}everywhere/);
   answers['map-editor'] = [200, { ...status, permissions: [] }];
   assert.match((await editor('status')).stdout, /You aren't a map editor yet.*#globe-beta/);
 });
@@ -262,6 +262,20 @@ test('preview sends marks, ports and water with their versions, not land, and su
   assert.equal(sends().length, 0);
 });
 
+test('new land is sent as such, and the preview says what becomes land', async () => {
+  const path = await file(collection(land, { ...marina, properties: { ...marina.properties, layer: 'new-land', name: 'Pier' } }));
+  const newLand = { errors: [], warnings: [], size: { area_km2: 0.12, points: 4, across_km: 0.7, splits: 1 }, added_km2: 0.06, added: { type: 'MultiPolygon', coordinates: [[square(5, 5, 1)]] } };
+  answers['map-edits/preview'] = [200, { ...preview, items: [], new_land: newLand }];
+  const result = await editor('preview', path);
+  assert.deepEqual(requests[0].body.features.map(f => f.properties), [{ layer: 'new-land', origin: 'drawn', name: 'Pier' }]);
+  assert.match(result.stdout, /What will change\n {2}New land: 0\.12 km², 4 points, 0\.7 km across, touching 1 piece of land\n {4}Water that becomes land: 0\.06 km²\n/);
+  assert.doesNotMatch((await editor('preview', path, '--json')).stdout, /MultiPolygon/);
+  answers['map-edits/preview'] = [200, { ...preview, preview_token: null, can_apply: false, items: [], new_land: { ...newLand, errors: [{ code: 'boats_in_area' }] } }];
+  const refused = await editor('preview', path);
+  assert.equal(refused.code, 6);
+  assert.match(refused.stdout, /New land: There are boats in this area/);
+});
+
 test('problems are named with their place in the file, and stop preview, apply and submit', async () => {
   const path = await file(collection(land, birdham));
   answers['map-edits/preview'] = [200, { ...preview, preview_token: null, can_apply: false, items: [{ ...preview.items[0], errors: [{ code: 'no_version' }], changes: [] }] }];
@@ -282,7 +296,7 @@ test('problems are named with their place in the file, and stop preview, apply a
 
 test('files that cannot be sent are refused before asking the server', async () => {
   const layer = (value, geometry = marina.geometry) => ({ type: 'Feature', properties: { layer: value }, geometry });
-  for (const [content, message] of [['{', /isn't valid GeoJSON/], [collection(land), /no marks, ports or open water/], [collection(marina, layer('water')), /features\[1\].*"layer" should be/],
+  for (const [content, message] of [['{', /isn't valid GeoJSON/], [collection(land), /no marks, ports, open water or new land/], [collection(marina, layer('water')), /features\[1\].*"layer" should be/],
     [collection(layer('open-water', { type: 'Polygon', coordinates: [square(500, 5, 1)] })), /longitude and latitude/],
     [collection({ ...birdham, properties: { ...birdham.properties, name: 'x'.repeat(5_000_001) } }), /over 5 MB/]]) {
     const result = await editor('preview', await file(content));
@@ -577,7 +591,7 @@ test('the server\'s answers with and without details are put in words', async ()
   const water = { errors: [], warnings: [], size: null, removed_km2: null, removed: null };
   for (const [change, message] of [
     [{ items: [], errors: [{ code: 'nothing_changed' }] }, /Problems\n {2}Nothing would change\./],
-    [{ water: { ...water, errors: [{ code: 'shape_too_large', detail: { count: 120000, limit: 100000 } }] } }, /Open water: The water has too many points \(120,000, the most is 100,000\)/],
+    [{ water: { ...water, errors: [{ code: 'shape_too_large', detail: { count: 120000, limit: 100000 } }] } }, /Open water: The area has too many points \(120,000, the most is 100,000\)/],
     [{ water: { ...water, errors: [{ code: 'shape_too_large' }] } }, /Open water: This is too large for one edit/],
     [{ errors: [{ code: 'shape_too_large' }] }, /over 5 MB/],
     [{ items: [{ ...preview.items[0], title: null, errors: [{ code: 'unknown_type', detail: { field: 'category' } }] }] }, /a mark \(features\[0\]\): Unknown category/],
@@ -614,7 +628,7 @@ test('files without layers are water; reference shapes never are', () => {
   assert.equal(read(birdham).features[0].id, birdham.id);
   assert.equal(read(collection(shape('land/1', { layer: 'open-water' }))).features.length, 1); // relabelled by the user
   for (const layer of ['Land', 'water', undefined]) assert.throws(() => read(collection(shape('a', { layer: 'open-water' }), shape('b', { layer }))), /"layer" should be/);
-  for (const value of [null, 3, [], {}, { type: 'Feature' }, { type: 'FeatureCollection', features: {} }, { type: 'MultiPolygon' }]) assert.throws(() => read(value), /no marks, ports or open water/);
+  for (const value of [null, 3, [], {}, { type: 'Feature' }, { type: 'FeatureCollection', features: {} }, { type: 'MultiPolygon' }]) assert.throws(() => read(value), /no marks, ports, open water or new land/);
   for (const coordinates of [undefined, [], [null], [[null, null, null, null]], [[[1, 2], [3, 4], [5, 6], [7, 8]]]]) assert.throws(() => read({ type: 'Polygon', coordinates }), /longitude and latitude/);
 });
 

@@ -501,7 +501,7 @@ A destination is any point in signed decimal degrees; it stays until you clear i
 
 ## Globe map editor
 
-Correct seamarks, ports and open water on the Globe map, in the areas you are allowed to edit. To become an editor, ask in the #globe-beta channel on [Discord](https://discord.gg/marineverse).
+Correct seamarks, ports, water and land on the Globe map, in the areas you are allowed to edit. To become an editor, ask in the #globe-beta channel on [Discord](https://discord.gg/marineverse).
 
 ```sh
 marineverse login
@@ -519,7 +519,7 @@ marineverse globe map editor edits undo EDIT
 marineverse globe map editor open                   # the website's editor
 ```
 
-`--near` is latitude,longitude and `--range` is in km, at most 12.5. `export` saves GeoJSON with marks, ports and land; edit it by hand, with a script or with an agent. The [map editor reference](skills/marineverse-cli/references/map-editor.md) describes the file. One file can hold marks, ports and open water; land is only for reference. `find-water` reads OpenStreetMap and needs no login. In GeoJSON from other tools, every polygon is taken as open water.
+`--near` is latitude,longitude and `--range` is in km, at most 12.5. `export` saves GeoJSON with marks, ports and land; edit it by hand, with a script or with an agent. The [map editor reference](skills/marineverse-cli/references/map-editor.md) describes the file. One file can hold marks, ports and either open water or new land; the layer `land` is only for reference. `find-water` reads OpenStreetMap and needs no login. In GeoJSON from other tools, every polygon is taken as open water.
 
 `preview` shows what would change and exits with an error when something is wrong. `apply` and `submit` run it first, then send the changes with your `--reason`: how you know. `apply` needs permission to apply; otherwise use `submit`, and an admin checks it. Edits are carried out in the background and everyone sees them after 12–24 hours. If a command gets no clear answer (`NO_ANSWER`), run exactly the same command again: it finds out whether the edit arrived before sending anything.
 

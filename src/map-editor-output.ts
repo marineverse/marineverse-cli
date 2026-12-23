@@ -19,7 +19,7 @@ const errors: Record<string, (detail: any) => string> = {
   wrong_state: () => "This isn't possible in the edit's current state. marineverse globe map editor edits show tells more.",
   no_version: () => 'The "version" is missing, so nobody can tell whether it changed since. Keep it, or export again.',
   unknown_id: () => 'This id isn\'t on the map. Leave "id" out to add something new.',
-  unknown_layer: () => '"layer" should be mark, port, open-water or land.',
+  unknown_layer: () => '"layer" should be mark, port, open-water, new-land or land.',
   unknown_type: detail => detail?.field ? `Unknown ${safe(detail.field)}. Export a similar mark to see which values are used.` : 'Unknown type. Ports are port or anchorage; marineverse globe map editor status lists the mark types.',
   invalid_position: () => 'The position should be [longitude, latitude].',
   invalid_lights: () => '"lights" should be a list of lights.',
@@ -32,16 +32,18 @@ const errors: Record<string, (detail: any) => string> = {
   nothing_changed: () => 'Nothing would change.',
   too_many_marks: detail => `This changes too many marks at once${most(detail)}.`,
   too_many_ports: detail => `This changes too many ports at once${most(detail)}.`,
-  too_many_polygons: detail => `There are too many water areas${most(detail)}.`,
+  too_many_polygons: detail => `There are too many areas${most(detail)}.`,
   too_many_items: detail => `There are too many marks and ports${most(detail)}. Use a smaller range or fewer items.`,
   range_too_large: detail => `The range is too large${detail?.limit === undefined ? '' : ` (${number(detail.count)} km, the most is ${number(detail.limit)} km)`}.`,
   too_many_splits: detail => `There is too much land here: too many pieces${most(detail)}. Use a smaller range.`,
   too_much_land: detail => `There is too much land here: too many points${most(detail)}. Use a smaller range.`,
   invalid_shape: () => "This shape can't be used. Check that every outline is closed.",
   crosses_itself: () => 'The outline crosses itself. Move or remove a point.',
-  shape_too_large: detail => detail?.limit === undefined ? 'This is too large for one edit: the water reaches too far, or there is over 5 MB. Split it.'
-    : `The water has too many points${most(detail)}. Split or simplify it.`,
+  shape_too_large: detail => detail?.limit === undefined ? 'This is too large for one edit: the area reaches too far, or there is over 5 MB. Split it.'
+    : `The area has too many points${most(detail)}. Split or simplify it.`,
   no_land_here: () => 'There is no land here on our map, so nothing would change.',
+  no_water_here: () => 'There is no water here on our map, so nothing would change.',
+  mixed_land: () => 'One edit can open water or add land, not both. Send them as two files.',
   reason_missing: () => 'Say how you know, with --reason.',
   reason_too_long: detail => `The reason is too long${most(detail)}.`,
   invalid_rank: () => 'The rank should be from 3 (world) to 11 (local).',
@@ -53,7 +55,7 @@ const errors: Record<string, (detail: any) => string> = {
   newer_edit_exists: () => 'A newer edit changed the same place.',
   port_in_use: () => 'The port is in use.',
   permission_revoked: () => 'Your permission changed in the meantime.',
-  water_failed: () => 'The open water of this edit failed, so this was not changed. Send it again without the water.',
+  water_failed: () => 'The water or land of this edit failed, so this was not changed. Send it again without that area.',
   error: () => 'Something went wrong on our side.',
 };
 // Undoing has no file to correct and no review to ask for
@@ -68,7 +70,7 @@ const warnings: Record<string, (detail: any) => string> = {
   used_by_time_trial: () => "A time trial uses this port. Its distance won't change with the port.",
   not_connected: () => "This water doesn't touch the sea on our map, so boats can't sail in.",
   partly_water: () => 'Part of this is water already. Only the rest changes.',
-  too_large_to_preview: () => 'Too large to preview the land that goes. An admin checks the details.',
+  too_large_to_preview: () => 'Too large to preview the land that changes. An admin checks the details.',
   sectors_overlap: () => 'Light sectors overlap. Where they do, the first one is shown.',
 };
 const reviewReasons: Record<string, () => string> = {
@@ -84,13 +86,14 @@ export const reviewReasonText = words(reviewReasons, 'An admin checks this chang
 
 // ---- What a command prints ----
 
-const kinds: Record<string, string> = { seamark: 'marks', port: 'ports', land: 'open water' };
+const kinds: Record<string, string> = { seamark: 'marks', port: 'ports', land: 'water and land' };
 const states: Record<string, string> = { pending: 'In review', applying: 'Being applied', applied: 'Applied', partly_applied: 'Partly applied', failed: "Couldn't be applied",
   rejected: 'Rejected', withdrawn: 'Withdrawn', undoing: 'Being undone', undone: 'Undone' };
 const operations: Record<string, string> = { create: 'Add', update: 'Change', remove: 'Remove', undo: 'Undo' };
 export const stateText = (value: string) => states[value] ?? safe(value);
-const layerName = (layer: string) => layer === 'open-water' ? 'open water' : safe(layer);
-const itemName = ({ title, layer }: any) => title ? safe(title) : layer === 'open-water' ? layerName(layer) : `a ${layerName(layer)}`;
+const areaLayers: Record<string, string> = { 'open-water': 'open water', 'new-land': 'new land' };
+const layerName = (layer: string) => areaLayers[layer] ?? safe(layer);
+const itemName = ({ title, layer }: any) => title ? safe(title) : areaLayers[layer] ?? `a ${layerName(layer)}`;
 // An applied item with a failure is one that couldn't be undone
 const failure = ({ state, failure_code: code }: any) => !code ? '' : state === 'applied' ? `Not undone: ${undoErrorText({ code })}` : errorText({ code });
 const position = (value: any) => Array.isArray(value) ? `${Number(value[1]).toFixed(5)}, ${Number(value[0]).toFixed(5)}` : '—';
@@ -111,22 +114,25 @@ function change({ field, before, after }: any, operation: string): string {
 
 const shown = 10;
 // lineLimit: how many lines of each list. Before sending, everything that will change is shown.
-function previewText({ items, unchanged, water, errors: general, review_reasons, can_apply, not_used }: any, lineLimit = shown): string {
+function previewText({ items, unchanged, water, new_land, errors: general, review_reasons, can_apply, not_used }: any, lineLimit = shown): string {
   const about = (item: any) => `${itemName(item)} (${item.title ? `${layerName(item.layer)}, ` : ''}features[${item.index}])`;
   const changes = items.filter((item: any) => item.changes.length);
   const problems = [...items.flatMap((item: any) => item.errors.map((error: any) => `${about(item)}: ${error.message}`)),
-    ...(water?.errors ?? []).map((error: any) => `Open water: ${error.message}`), ...general.map((error: any) => error.message)];
+    ...(water?.errors ?? []).map((error: any) => `Open water: ${error.message}`), ...(new_land?.errors ?? []).map((error: any) => `New land: ${error.message}`), ...general.map((error: any) => error.message)];
   const notes = [...items.flatMap((item: any) => item.warnings.map((warning: any) => `${about(item)}: ${warning.message}`)),
-    ...(water?.warnings ?? []).map((warning: any) => `Open water: ${warning.message}`)];
+    ...(water?.warnings ?? []).map((warning: any) => `Open water: ${warning.message}`), ...(new_land?.warnings ?? []).map((warning: any) => `New land: ${warning.message}`)];
   const list = (title: string, lines: string[]) => lines.length
     ? [title, ...lines.slice(0, lineLimit).map(line => `  ${line}`), ...(lines.length > lineLimit ? [`  … and ${lines.length - lineLimit} more (--json shows all)`] : [])] : [];
-  const waterLines = water?.size ? [
-    `  Open water: ${amount(water.size.area_km2)} km², ${counted(water.size.points, 'point')}, ${amount(water.size.across_km)} km across, touching ${counted(water.size.splits, 'piece')} of land`,
+  const size = ({ area_km2, points, across_km, splits }: any) => `${amount(area_km2)} km², ${counted(points, 'point')}, ${amount(across_km)} km across, touching ${counted(splits, 'piece')} of land`;
+  const landLines = water?.size ? [
+    `  Open water: ${size(water.size)}`,
     ...(water.removed_km2 == null ? [] : [`    Land that becomes water: ${amount(water.removed_km2)} km²`]),
-    `    Connected to the sea: ${water.connected === null ? 'not checked' : water.connected ? 'yes' : 'no'}`] : [];
+    `    Connected to the sea: ${water.connected === null ? 'not checked' : water.connected ? 'yes' : 'no'}`] : new_land?.size ? [
+    `  New land: ${size(new_land.size)}`,
+    ...(new_land.added_km2 == null ? [] : [`    Water that becomes land: ${amount(new_land.added_km2)} km²`])] : [];
   return [
     ...list('What will change', changes.map((item: any) => `${operations[item.operation] ?? safe(item.operation)} ${about(item)}: ${item.changes.map((c: any) => change(c, item.operation)).filter(Boolean).join('; ')}`.replace(/: $/, ''))),
-    ...(waterLines.length ? [...(changes.length ? [] : ['What will change']), ...waterLines] : []),
+    ...(landLines.length ? [...(changes.length ? [] : ['What will change']), ...landLines] : []),
     ...(unchanged ? [`Unchanged: ${counted(unchanged, 'mark or port', 'marks and ports')}`] : []),
     ...(not_used.land ? [`Not used: ${counted(not_used.land, 'land area')} (only for reference)`] : []),
     ...(not_used.other ? [`Not used: ${counted(not_used.other, 'line, point or empty shape', 'lines, points or empty shapes')} without a "mark" or "port" layer`] : []),
@@ -136,8 +142,8 @@ function previewText({ items, unchanged, water, errors: general, review_reasons,
   ].join('\n');
 }
 
-function title({ marks, ports, water, name, operation }: any): string {
-  const parts = [marks && counted(marks, 'mark'), ports && counted(ports, 'port'), water && 'open water'].filter(Boolean).join(', ');
+function title({ marks, ports, water, new_land, name, operation }: any): string {
+  const parts = [marks && counted(marks, 'mark'), ports && counted(ports, 'port'), water && 'open water', new_land && 'new land'].filter(Boolean).join(', ');
   return `${operations[operation] ?? 'Change'} ${name ? safe(name) : parts}`;
 }
 
@@ -169,8 +175,8 @@ function statusText({ admin, permissions, limits, mark_types }: any): string {
       ...places(permission).map((line: string) => `    ${line}`)]),
     'Limits',
     `  Export: ${number(limits.range_km)} km range, ${number(limits.items_out)} marks and ports, ${number(limits.land_splits_out)} pieces of land with ${number(limits.land_points_out)} points`,
-    `  One edit: ${number(limits.marks)} marks, ${number(limits.ports)} ports, ${number(limits.water_polygons)} water areas, ${number(limits.upload_bytes / 1e6)} MB`,
-    `  Open water without review: ${number(direct.area_km2)} km², ${number(direct.points)} points, ${number(direct.across_km)} km across, touching ${number(direct.splits)} pieces of land`,
+    `  One edit: ${number(limits.marks)} marks, ${number(limits.ports)} ports, ${number(limits.water_polygons)} areas of water or land, ${number(limits.upload_bytes / 1e6)} MB`,
+    `  Water or land without review: ${number(direct.area_km2)} km², ${number(direct.points)} points, ${number(direct.across_km)} km across, touching ${number(direct.splits)} pieces of land`,
     `  At the same time: ${number(limits.waiting)} edits waiting for review, ${number(limits.applying)} being applied`,
     `Mark types: ${mark_types.map(safe).join(', ')}`,
   ].join('\n');

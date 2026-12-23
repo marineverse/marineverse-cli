@@ -122,7 +122,7 @@ function clipPolygon(rings: Ring[], { west, south, east, north }: Box): Ring[] |
 
 // ---- Our GeoJSON files ----
 
-const LAYERS = ['mark', 'port', 'open-water', 'land'];
+const LAYERS = ['mark', 'port', 'open-water', 'new-land', 'land'];
 const ORIGINS = ['drawn', 'found', 'file'];
 const listOf = (value: unknown): any[] => Array.isArray(value) ? value : [];
 const isPosition = (point: any) => Array.isArray(point) && Number.isFinite(point[0]) && Number.isFinite(point[1]) && Math.abs(point[0]) <= 180 && Math.abs(point[1]) <= 90;
@@ -142,7 +142,7 @@ export function readMapFile(text: string): MapFile {
   const file: MapFile = { features: [], places: [], notUsed: { land: 0, other: 0 } };
   const add = (feature: any, place: number) => { file.features.push(feature); file.places.push(place); };
   const ours = listOf(json?.features).some(feature => feature?.properties?.layer !== undefined);
-  const collect = (shape: any, place: number, about: { name?: unknown; origin?: unknown } = {}): void => {
+  const collect = (shape: any, place: number, about: { layer?: unknown; name?: unknown; origin?: unknown } = {}): void => {
     if (shape?.type === 'Feature') {
       const { layer, name, origin } = shape.properties || {};
       if ((ours || layer !== undefined) && !LAYERS.includes(layer)) {
@@ -151,7 +151,7 @@ export function readMapFile(text: string): MapFile {
       if (layer === 'mark' || layer === 'port') add({ type: 'Feature', id: shape.id ?? undefined, properties: shape.properties, geometry: shape.geometry ?? undefined }, place);
       // Other tools can drop the properties but keep the id. A layer that is given counts: land can be relabelled as open water
       else if (layer === 'land' || (layer === undefined && String(shape.id ?? '').startsWith('land/'))) file.notUsed.land += 1;
-      else collect(shape.geometry, place, { name, origin });
+      else collect(shape.geometry, place, { layer, name, origin });
     } else if (shape?.type === 'FeatureCollection') listOf(shape.features).forEach(feature => collect(feature, place));
     else if (shape?.type === 'GeometryCollection') listOf(shape.geometries).forEach(geometry => collect(geometry, place, about));
     else if (shape?.type === 'MultiPolygon') listOf(shape.coordinates).forEach(coordinates => collect({ type: 'Polygon', coordinates }, place, about));
@@ -160,13 +160,13 @@ export function readMapFile(text: string): MapFile {
       if (!Array.isArray(coordinates) || !coordinates.length || !coordinates.every(ring => Array.isArray(ring) && ring.every(isPosition) && closed(ring as Ring))) {
         throw invalidFile(`features[${place}] (${about.name || 'no name'}): coordinates should be longitude and latitude (WGS 84), with every outline closed.`);
       }
-      add({ type: 'Feature', properties: { layer: 'open-water', origin: ORIGINS.includes(about.origin as string) ? about.origin : 'file', ...(about.name ? { name: String(about.name) } : {}) },
+      add({ type: 'Feature', properties: { layer: about.layer ?? 'open-water', origin: ORIGINS.includes(about.origin as string) ? about.origin : 'file', ...(about.name ? { name: String(about.name) } : {}) },
         geometry: { type: 'Polygon', coordinates: roundRings(coordinates) } }, place);
     } else file.notUsed.other += 1;
   };
   if (json?.type === 'FeatureCollection') listOf(json.features).forEach((feature, place) => collect(feature, place));
   else collect(json, 0);
-  if (!file.features.length) throw invalidFile('There are no marks, ports or open water in this file. Land is only for reference, and lines and points can\'t become water.');
+  if (!file.features.length) throw invalidFile('There are no marks, ports, open water or new land in this file. The layer "land" is only for reference, and lines and points can\'t become water or land.');
   return file;
 }
 

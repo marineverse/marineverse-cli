@@ -13,7 +13,7 @@ interface CommandHelpers {
 
 export function registerMapEditorCommands(globe: Command, { invoke, browserCommand, stdout, stderr }: CommandHelpers): void {
   const map = globe.command('map').description('The Globe map');
-  const editor = map.command('editor').description('Correct seamarks, ports and open water, where you are allowed to (login required)');
+  const editor = map.command('editor').description('Correct seamarks, ports, water and land, where you are allowed to (login required)');
   const area = (command: Command) => command
     .requiredOption('--near <lat,lng>', 'Location in degrees, such as 50.80,-0.82 or -36.84,174.76')
     .requiredOption('--range <km>', 'Distance from there to each side, at most 12.5 km')

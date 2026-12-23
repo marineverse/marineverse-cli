@@ -1,6 +1,6 @@
 # Correcting the Globe map
 
-For sailors who may edit the map: seamarks, ports and anchorages, and open water where our map wrongly has land. It needs normal `marineverse login`; run it again if an older session needs updated permissions. Without a permission `status` says how to ask for one.
+For sailors who may edit the map: seamarks, ports and anchorages, open water where our map wrongly has land, and land where it wrongly has water. It needs normal `marineverse login`; run it again if an older session needs updated permissions. Without a permission `status` says how to ask for one.
 
 ```sh
 marineverse globe map editor status --json
@@ -33,6 +33,7 @@ One GeoJSON FeatureCollection, coordinates as `[longitude, latitude]`. `properti
 
 - `mark` or `port`: a Point. Keep the `id` and `version` from the export to change one; fields and positions left out stay as they are, and `""` clears a text. Leave `id` out to add one, with a position and `type`, and for ports a `name`. `"remove": true` removes a mark; ports can't be removed. Leaving a feature out changes nothing.
 - `open-water`: a Polygon to turn into water, with `"origin": "drawn"`, `"found"` or `"file"`. Close every outline and don't let it cross itself. It must overlap water that is already there, or boats can't sail in: check "Connected to the sea".
+- `new-land`: a Polygon to turn into land, otherwise like `open-water`. What is land already stays as it is, so let it overlap the coast. Refused while boats are there. One file has either `open-water` or `new-land`, not both.
 - `land`: what is land now. For reference; it is never sent.
 
 ```json

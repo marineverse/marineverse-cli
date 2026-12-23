@@ -136,12 +136,12 @@ export class MapEditorClient {
     const file = readMapFile(text);
     // An export can hold more land than may be sent, and land stays here
     if (Buffer.byteLength(JSON.stringify(file.features)) > maxUploadBytes) {
-      throw new CliError('VALIDATION_ERROR', `This file has over ${maxUploadBytes / 1e6} MB to send, not counting land. Split it, or simplify the water.`, 6);
+      throw new CliError('VALIDATION_ERROR', `This file has over ${maxUploadBytes / 1e6} MB to send, not counting land. Split it, or simplify its areas.`, 6);
     }
     return file;
   }
 
-  // The server's preview with words for its codes. Places are those in the file, and the outline of the land that goes is left out.
+  // The server's preview with words for its codes. Places are those in the file, and the outline of the land that changes is left out.
   private async check(file: MapFile, show: Report['show']) {
     const result = await this.post('map-edits/preview', { features: file.features }, file.places).catch(error => {
       if (lost(error)) error.message = 'The preview got no answer. Nothing was changed. Try again.';
@@ -153,13 +153,15 @@ export class MapEditorClient {
     const items = result.items.map((item: any) => ({ ...item, index: file.places[item.index], errors: worded(item.errors, errorText), warnings: worded(item.warnings, warningText) }));
     const told = items.filter((item: any) => item.changes.length || item.errors.length || item.warnings.length);
     const { removed, ...size } = result.water ?? {};
+    const { added, ...landSize } = result.new_land ?? {};
     const unconnected = result.water?.warnings.some((warning: Problem) => warning.code === 'not_connected');
     const preview = { can_apply: result.can_apply, review_reasons: worded(result.review_reasons, reviewReasonText), items: told, unchanged: items.length - told.length,
       water: result.water && { ...size, connected: unconnected ? false : removed ? true : null, errors: worded(result.water.errors, errorText), warnings: worded(result.water.warnings, warningText) },
+      new_land: result.new_land && { ...landSize, errors: worded(result.new_land.errors, errorText), warnings: worded(result.new_land.warnings, warningText) },
       errors: worded(result.errors, errorText), not_used: file.notUsed };
     show(preview);
     const problems = [...items.flatMap(({ index, layer, id, title, errors }: any) => errors.map((error: any) => ({ ...error, index, layer, id, title }))),
-      ...(preview.water?.errors ?? []).map((error: any) => ({ ...error, layer: 'open-water' })), ...preview.errors];
+      ...(preview.water?.errors ?? []).map((error: any) => ({ ...error, layer: 'open-water' })), ...(preview.new_land?.errors ?? []).map((error: any) => ({ ...error, layer: 'new-land' })), ...preview.errors];
     if (problems.length) {
       throw Object.assign(new CliError('VALIDATION_ERROR', `This file has ${problems.length === 1 ? 'a problem' : `${problems.length} problems`}, so it can't be sent.`, 6), { problems });
     }
