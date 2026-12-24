@@ -176,6 +176,8 @@ test('bytes are those of each file, also when it is emptied or a script has the 
   const files = async content => (await mods(['check', await file(content), '--json'])).json().data.mod_check.files;
   assert.deepEqual(await files('=== style.css\n\n=== script.js\nmv.notice("é")'), [{ file: 'style.css', bytes: 0 }, { file: 'script.js', bytes: 15 }]);
   assert.deepEqual(await files('=== script.js\n1 // \\n === style.css'), [{ file: 'script.js', bytes: 21 }]);
+  saved.content = { ...mine, script: 'const same = 1\n=== style.css\n+ 1;' };
+  assert.deepEqual((await mods(['import', await file('=== style.css\na{}'), '--yes', '--json'])).json().data.mod_check.files, [{ file: 'style.css', bytes: 3 }]);
 });
 
 test('what is far too long for a mod is not read to its end', async () => {
@@ -231,6 +233,34 @@ hello
   assert.deepEqual([check.name, check.whole, check.files.length, check.problems.length, check.warnings.length], ['Bad', true, 6, 5, 7]);
   assert.equal(requests.length, 0);
   assert.deepEqual((await mods(['check', await file('=== style.css\n/* url( */ a { color: red }'), '--json'])).json().data.mod_check.warnings, []);
+});
+
+test('a script that hides what it does is told of too', async () => {
+  const warnings = async script => (await mods(['check', await file(`=== script.js\n${script}`), '--json'])).json().data.mod_check.warnings.join('\n');
+  for (const script of ["mv['command']('tack')", "mv.command('ta' + 'ck')", 'const { command } = mv; command(x)']) assert.match(await warnings(script), /wants to sail your boat[\s\S]*You allow a script to sail/, script);
+  assert.match(await warnings("new WebTransport(x); new Worker(x); Function('x')()"), /uses WebTransport, Worker, Function/);
+  assert.equal(await warnings("mv.command('hide minimap')"), '');
+});
+
+test('a shortcut for a theme that nothing knows is told of, once the whole mod is there', async () => {
+  const keys = '=== keys.json\n{ "1": "theme race" }';
+  const themes = async (...args) => (await mods([...args, '--json'])).json().data.mod_check.warnings.filter(warning => warning.includes('"theme race"')).length;
+  assert.equal(await themes('check', await file(`MarineVerse mod 1: A\n\n${keys}`)), 1);
+  assert.equal(await themes('check', await file(`MarineVerse mod 1: A\n\n${keys}\n\n=== style.css\n[data-theme="race"] a { color: red }`)), 0);
+  assert.equal(await themes('check', await file(keys)), 0, 'the saved mod may have it');
+  assert.equal(await themes('import', await file(keys), '--yes'), 1);
+  saved.content = { ...mine, css: '[data-theme="race"] a { color: red }' };
+  assert.equal(await themes('import', await file(keys), '--yes'), 0);
+});
+
+test('what the server has is read as a mod before it is used', async () => {
+  saved.content = { css: 'a{}', keys: 7, layout: { desktop: { bar: ['sog', '<img>'] } }, scriptMaySail: true };
+  const { code, stdout } = await mods(['export']);
+  assert.equal(code, 0);
+  assert.match(stdout, /=== style\.css\na\{\}/);
+  assert.doesNotMatch(stdout, /img|keys\.json/);
+  assert.equal((await mods(['import', await file('=== style.css\nb{}'), '--yes'])).code, 0);
+  assert.deepEqual(Object.keys(puts()[0].body.mod.content), Object.keys(emptyMod()));
 });
 
 test('what the server refuses is said, and an old session has to log in again', async () => {

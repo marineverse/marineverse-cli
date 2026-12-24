@@ -45,7 +45,7 @@ export function checkShared({ mod, files, problems }) {
 }
 
 // Themes that a shortcut asks for and nothing in the mod knows
-function themeWarnings({ keys, layout, css, script }) {
+export function themeWarnings({ keys, layout, css, script }) {
   const names = [...readKeys(keys).keys.values()].filter(({ kind, name }) => kind === 'theme' && !['none', 'next'].includes(name)).map(({ name }) => name);
   return [...new Set(names)].filter(name => !layout.themes?.[name] && !`${css}${script}`.includes(name)).map(name => `keys.json: nothing changes with "theme ${name}". Say what it does in "themes" of layout.json, or in style.css with [data-theme="${name}"].`);
 }

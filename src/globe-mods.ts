@@ -2,7 +2,7 @@ import { createReadStream } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import type { Auth } from './auth.js';
 import { CliError, errno, usage } from './errors.js';
-import { keyWarnings, scriptSails, scriptWarnings } from './mods/modCheck.mjs';
+import { keyWarnings, scriptSails, scriptWarnings, themeWarnings } from './mods/modCheck.mjs';
 import { FILE_EXAMPLES, MOD_EXAMPLES } from './mods/modExamples.mjs';
 import { emptyMod, MOD_FILES, modFromText, modToText, readMod } from './mods/modFormat.mjs';
 import { forAi, GUIDES } from './mods/modGuide.mjs';
@@ -30,9 +30,9 @@ function styleWarnings(css: string): string[] {
   return found.length ? [`style.css uses ${found.join(' ')}: the website leaves out rules with that, as they can load from the web. Put images in images.json.`] : [];
 }
 
-// mine: the mod that a text with only some files changes
-export function checkMod(text: string, mine: Mod = emptyMod()): { mod: Mod; check: ModCheck } {
-  const found = modFromText(text, mine as any) as { error?: string; mod: Mod; files: string[]; problems: string[] };
+// mine: the mod that a text with only some files changes, when it is known
+export function checkMod(text: string, mine?: Mod): { mod: Mod; check: ModCheck } {
+  const found = modFromText(text, (mine ?? emptyMod()) as any) as { error?: string; mod: Mod; files: string[]; problems: string[] };
   if (found.error) throw new CliError('VALIDATION_ERROR', found.error === 'tooLong' ? 'This text is too long for a mod.' : 'This is no mod. A mod has lines like "=== style.css". marineverse globe mods guide tells more.', 6);
   const { mod, files, problems } = found;
   // Only a whole mod brings its own name, and no name has a line break
@@ -41,6 +41,8 @@ export function checkMod(text: string, mine: Mod = emptyMod()): { mod: Mod; chec
   const hosts: string[] = files.includes('images.json') ? hostsOf(readImages(mod.images).images) as string[] : [];
   return { mod, check: { name: mod.name, whole, files: files.map(file => ({ file, bytes: Buffer.byteLength(texts[file]!) })), problems, warnings: [
     ...(files.includes('style.css') ? styleWarnings(mod.css) : []), ...(files.includes('keys.json') ? keyWarnings(mod.keys) : []),
+    // A theme can be in any file, so all of the mod has to be here
+    ...(whole || mine ? themeWarnings(mod) : []),
     ...(files.includes('script.js') ? scriptWarnings(mod.script) : []),
     ...(files.includes('script.js') && scriptSails(mod.script) ? ['You allow a script to sail the boat on the website, in each browser.'] : []),
     ...hosts.map(host => `images.json: images come from ${host}. You allow that site on the website, in each browser, under Images in the mod editor.`)] } };
@@ -111,7 +113,7 @@ export class GlobeModsClient {
   async import(text: string, agree: (check: ModCheck) => Promise<void>) {
     checkMod(text); // no mod at all: nothing to ask the server for
     const saved = await this.saved();
-    const { mod, check } = checkMod(text, saved?.content);
+    const { mod, check } = checkMod(text, saved?.content ?? emptyMod());
     await agree(check);
     // As on the website, a mod that is put in is on
     const result = this.read(await this.auth.write('PUT', path, { mod: { content: mod, enabled: true }, version: saved?.version ?? null }, writes).catch(error => {
