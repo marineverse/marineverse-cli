@@ -2,7 +2,7 @@ import { createReadStream } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import type { Auth } from './auth.js';
 import { CliError, errno, usage } from './errors.js';
-import { scriptSails, scriptWarnings } from './mods/modCheck.mjs';
+import { keyWarnings, scriptSails, scriptWarnings } from './mods/modCheck.mjs';
 import { FILE_EXAMPLES, MOD_EXAMPLES } from './mods/modExamples.mjs';
 import { emptyMod, MOD_FILES, modFromText, modToText, readMod } from './mods/modFormat.mjs';
 import { forAi, GUIDES } from './mods/modGuide.mjs';
@@ -40,7 +40,8 @@ export function checkMod(text: string, mine: Mod = emptyMod()): { mod: Mod; chec
   const texts = fileTexts(mod);
   const hosts: string[] = files.includes('images.json') ? hostsOf(readImages(mod.images).images) as string[] : [];
   return { mod, check: { name: mod.name, whole, files: files.map(file => ({ file, bytes: Buffer.byteLength(texts[file]!) })), problems, warnings: [
-    ...(files.includes('style.css') ? styleWarnings(mod.css) : []), ...(files.includes('script.js') ? scriptWarnings(mod.script) : []),
+    ...(files.includes('style.css') ? styleWarnings(mod.css) : []), ...(files.includes('keys.json') ? keyWarnings(mod.keys) : []),
+    ...(files.includes('script.js') ? scriptWarnings(mod.script) : []),
     ...(files.includes('script.js') && scriptSails(mod.script) ? ['You allow a script to sail the boat on the website, in each browser.'] : []),
     ...hosts.map(host => `images.json: images come from ${host}. You allow that site on the website, in each browser, under Images in the mod editor.`)] } };
 }
@@ -112,10 +113,8 @@ export class GlobeModsClient {
     const saved = await this.saved();
     const { mod, check } = checkMod(text, saved?.content);
     await agree(check);
-    // What the person allows is each browser's own, never a part of what is saved
-    const { scriptMaySail, imageHosts, ...content } = mod as Mod & { scriptMaySail?: unknown; imageHosts?: unknown };
     // As on the website, a mod that is put in is on
-    const result = this.read(await this.auth.write('PUT', path, { mod: { content, enabled: true }, version: saved?.version ?? null }, writes).catch(error => {
+    const result = this.read(await this.auth.write('PUT', path, { mod: { content: mod, enabled: true }, version: saved?.version ?? null }, writes).catch(error => {
       if (!(error instanceof CliError) || error.diagnostics?.http_status !== 409) throw error;
       throw new CliError('CONFLICT', 'Your saved mod was changed meanwhile, so nothing was saved. Run import again.', 6);
     }));

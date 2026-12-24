@@ -9,34 +9,55 @@ import { readWidgets, WIDGET_PREFIX } from './modWidgets.mjs';
 // allowed in them is left out when they are used: modCss.mjs, readKeys, modScript.mjs, modImages.mjs, modWidgets.mjs.
 
 // data-part in the view's markup: these names are what mods are written against, so they stay
-export const MOD_PARTS = ['boat-card', 'clock', 'races', 'camera', 'camera-hint', 'photo', 'fullscreen', 'instruments', 'motor', 'anchor', 'sails', 'helm', 'joystick', 'minimap'];
-// Those of the mod itself, too: the part "widget-compass" is "compass" of its widgets.json
-export const isPart = id => MOD_PARTS.includes(id) || (id.startsWith(WIDGET_PREFIX) && /^[a-z0-9-]{1,40}$/.test(id));
+export const MOD_PARTS = ['boat-card', 'clock', 'races', 'camera', 'camera-hint', 'photo', 'fullscreen', 'instruments', 'motor', 'anchor', 'sails', 'helm', 'joystick', 'minimap', 'menu'];
+// Those of the mod itself, too: the part "widget-compass" is "compass" of its widgets.json, "button-tack" the button "tack" of its script
+export const isPart = id => MOD_PARTS.includes(id) || (/^(widget|button)-/.test(id) && /^[a-z0-9-]{1,40}$/.test(id));
 // data-reading: what the instruments can show, in the bar and after a click
 export const MOD_READINGS = ['hdg', 'stw', 'cog', 'sog', 'awa', 'aws', 'twa', 'tws', 'twd', 'point-of-sail', 'current', 'sails', 'anchor', 'motor', 'battery', 'land', 'port', 'waypoint', 'fps'];
 export const MOD_SCREENS = ['desktop', 'phone'];
-// The view's own phone breakpoint (ViewerControls.module.scss, SailingHud.module.scss)
+// The view's own breakpoints (ViewerControls.module.scss, SailingHud.module.scss): a phone upright, and on its side
 export const PHONE_MAX_WIDTH = 700;
+export const PHONE_MAX_HEIGHT = 500;
 export const MOD_SIZE = { min: 0.5, max: 3, step: 0.1 };
 export const MOD_FILES = ['layout.json', 'style.css', 'keys.json', 'script.js', 'images.json', 'widgets.json'];
-const MAX_CHARACTERS = 60000;
+// Of the whole mod as JSON, in UTF-8: as the server counts it (GlobeMod)
+export const MAX_MOD_BYTES = 100 * 1024;
+export const modBytes = mod => new TextEncoder().encode(JSON.stringify(mod)).length;
 const MAX_KEYS = 60;
 
 // The view as it is without a mod
 export const defaultScreen = () => ({ bar: ['hdg', 'sog', 'awa'], details: MOD_READINGS.filter(id => id !== 'sails'), sizes: {}, parts: {} });
 export const defaultLayout = () => ({ desktop: defaultScreen(), phone: defaultScreen() });
-export const emptyMod = () => ({ name: '', layout: defaultLayout(), css: '', keys: '', script: '', images: '', widgets: '', scriptMaySail: false, imageHosts: [] });
-// scriptMaySail and imageHosts (sites its images may come from) are what the person allowed: they are not part of what is shared
+export const emptyMod = () => ({ name: '', layout: defaultLayout(), css: '', keys: '', script: '', images: '', widgets: '' });
+// What the person allows a mod is not in it, so that nobody can bring it along: allowed, in modStore.mjs
 
 const isObject = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const readSize = value => (Number.isFinite(value) ? Math.round(Math.min(MOD_SIZE.max, Math.max(MOD_SIZE.min, value)) * 100) / 100 : 1);
 const isWidth = value => Number.isFinite(value) && value > 0 && value <= 10000;
 const readMove = move => (Array.isArray(move) && move.length === 2 && move.every(value => Number.isFinite(value) && Math.abs(value) <= 5000) ? move.map(Math.round) : null);
 
+// Themes: other looks of the same mod, by names of its own, for a shortcut "theme racing". What a theme says of a screen comes in place of what the layout says
+const THEME = /^[a-z0-9-]{1,20}$/;
+const MAX_THEMES = 8;
+let latest = {};
+// The layout with a theme's changes. The same object for the same question
+export function themed(layout, theme) {
+  const change = theme && layout.themes?.[theme];
+  if (!change) return layout;
+  if (latest.layout !== layout || latest.theme !== theme) {
+    const screens = MOD_SCREENS.map((id) => { const { sizes, parts, ...lists } = change[id] ?? {}; return [id, { ...layout[id], ...lists, sizes: { ...layout[id].sizes, ...sizes }, parts: { ...layout[id].parts, ...parts } }]; });
+    latest = { layout, theme, result: { ...layout, ...Object.fromEntries(screens) } };
+  }
+  return latest.result;
+}
+// The layout with another screen, in the theme when the layout has it
+export const withScreen = (layout, theme, id, screen) => (theme && layout.themes?.[theme] ? { ...layout, themes: { ...layout.themes, [theme]: { ...layout.themes[theme], [id]: screen } } } : { ...layout, [id]: screen });
+
 // Only what a layout can say, whatever it is given. problems: what was left out, for the person who wrote it
 export function readLayout(given, problems = []) {
-  const readScreen = (screen, name) => {
-    const base = defaultScreen();
+  // change: of a theme, which has only what is other than usual
+  const readScreen = (screen, name, change = false) => {
+    const base = change ? {} : defaultScreen();
     if (screen === undefined) return base;
     if (!isObject(screen)) { problems.push(`layout.json: "${name}" must be an object.`); return base; }
     const list = (key) => {
@@ -46,19 +67,25 @@ export function readLayout(given, problems = []) {
       if (unknown.length) problems.push(`layout.json: ${name}.${key} has unknown readings: ${unknown.map(id => String(id).slice(0, 30)).join(', ')}.`);
       return [...new Set(screen[key].filter(id => MOD_READINGS.includes(id)))];
     };
-    const sizes = Object.fromEntries(Object.entries(isObject(screen.sizes) ? screen.sizes : {}).filter(([id]) => MOD_READINGS.includes(id)).map(([id, size]) => [id, readSize(size)]).filter(([, size]) => size !== 1));
+    const sizes = Object.fromEntries(Object.entries(isObject(screen.sizes) ? screen.sizes : {}).filter(([id]) => MOD_READINGS.includes(id)).map(([id, size]) => [id, readSize(size)]).filter(([, size]) => change || size !== 1));
     const parts = {};
     for (const [id, part] of Object.entries(isObject(screen.parts) ? screen.parts : {})) {
       if (!isPart(id) || !isObject(part)) { problems.push(`layout.json: ${name}.parts has no part "${id.slice(0, 30)}".`); continue; }
       const kept = { ...(part.hidden === true && { hidden: true }), ...(isWidth(part.minWidth) && { minWidth: Math.round(part.minWidth) }), ...(isWidth(part.maxWidth) && { maxWidth: Math.round(part.maxWidth) }),
         ...(readSize(part.size) !== 1 && { size: readSize(part.size) }), ...(PLACES.includes(part.at) && { at: part.at }), ...(readMove(part.move) && { move: readMove(part.move) }) };
       if (part.at !== undefined && !kept.at) problems.push(`layout.json: "at" of ${name}.parts.${id} can be ${PLACES.join(', ')}.`);
-      if (Object.keys(kept).length) parts[id] = kept;
+      if (change || Object.keys(kept).length) parts[id] = kept;
     }
-    return { bar: list('bar'), details: list('details'), sizes, parts };
+    if (!change) return { bar: list('bar'), details: list('details'), sizes, parts };
+    return { ...(screen.bar !== undefined && { bar: list('bar') ?? [] }), ...(screen.details !== undefined && { details: list('details') ?? [] }), ...(Object.keys(sizes).length && { sizes }), ...(Object.keys(parts).length && { parts }) };
   };
   if (!isObject(given)) { if (given !== undefined) problems.push('layout.json must be an object with "desktop" and "phone".'); return defaultLayout(); }
-  return { desktop: readScreen(given.desktop, 'desktop'), phone: readScreen(given.phone, 'phone') };
+  const themes = {};
+  for (const [name, theme] of Object.entries(isObject(given.themes) ? given.themes : {})) {
+    if (!THEME.test(name) || ['none', 'next'].includes(name) || !isObject(theme) || Object.keys(themes).length >= MAX_THEMES) { problems.push(`layout.json: "${name.slice(0, 30)}" can't be a theme. Up to ${MAX_THEMES}, named with small letters, digits and -.`); continue; }
+    themes[name] = Object.fromEntries(MOD_SCREENS.filter(id => theme[id] !== undefined).map(id => [id, readScreen(theme[id], `themes.${name}.${id}`, true)]));
+  }
+  return { desktop: readScreen(given.desktop, 'desktop'), phone: readScreen(given.phone, 'phone'), ...(Object.keys(themes).length && { themes }) };
 }
 
 // ---------- Commands: what a shortcut or a script may do ----------
@@ -67,9 +94,11 @@ export function readLayout(given, problems = []) {
 const SAILING = ['tack', 'gybe', 'jibe', 'set-heading', 'set-wind-angle', 'raise-sails', 'lower-sails', 'set-sails', 'start-motor', 'stop-motor', 'set-throttle', 'drop-anchor', 'set-rode', 'retrieve-anchor', 'set-steering'];
 // Actions of the view that already have a key: held as long as the key is
 export const HELD_KEYS = { 'steer left': ['KeyA', 'a'], 'steer right': ['KeyD', 'd'], 'look left': ['KeyY', 'y'], 'look right': ['KeyI', 'i'], 'look behind': ['KeyJ', 'j'], 'look up': ['KeyU', 'u'], 'camera next': ['KeyV', 'v'] };
-export const MOD_PANELS = { instruments: 'hud', motor: 'motor', anchor: 'anchor', sails: 'sails', steering: 'steering', brightness: 'brightness' };
+export const MOD_PANELS = { instruments: 'hud', motor: 'motor', anchor: 'anchor', sails: 'sails', steering: 'steering', brightness: 'brightness',
+  // The boat's menu (BoatMenu.js)
+  logbook: 'logbook', destination: 'destination', voyages: 'voyages', exploration: 'exploration', stats: 'stats', races: 'races', weather: 'weather' };
 
-// What a line does: { kind: 'sail' | 'camera', line } | { kind: 'held', key } | { kind: 'part', verb, part } | { kind: 'open', panel } | { kind: 'fullscreen' } |
+// What a line does: { kind: 'sail' | 'camera', line } | { kind: 'held', key } | { kind: 'part', verb, part } | { kind: 'open', panel } | { kind: 'fullscreen' } | { kind: 'theme', name } |
 // { kind: 'script', event } | { kind: 'none' }, or null when a mod may not do it
 export function readCommand(given) {
   if (typeof given !== 'string' || given.length > 100) return null;
@@ -83,6 +112,7 @@ export function readCommand(given) {
   if (['show', 'hide', 'toggle'].includes(verb)) return isPart(about) ? { kind: 'part', verb, part: about } : null;
   if (verb === 'open') return Object.hasOwn(MOD_PANELS, about) ? { kind: 'open', panel: MOD_PANELS[about] } : null;
   if (line === 'fullscreen') return { kind: 'fullscreen' };
+  if (verb === 'theme') return THEME.test(about) ? { kind: 'theme', name: about } : null; // also "theme none" and "theme next"
   if (verb === 'script') return /^[a-z0-9-]{1,30}$/i.test(about) ? { kind: 'script', event: about } : null;
   if (verb === 'camera') return ['follow', 'first-person', 'orbit'].includes(about) ? { kind: 'camera', line } : null;
   return SAILING.includes(verb) ? { kind: 'sail', line } : null;
@@ -97,7 +127,9 @@ export function keyName(event) {
   const typed = event.key === ' ' ? 'space' : String(event.key).toLowerCase();
   const digit = /^Digit(\d)$/.exec(event.code)?.[1];
   const place = /^Key([A-Z])$/.exec(event.code)?.[1].toLowerCase();
-  const name = digit ?? (/^[a-z]$/.test(typed) ? typed : place ?? typed);
+  // Shift changes what a sign key types (/ to ?): it keeps the name it has without
+  const sign = event.shiftKey ? { Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\' }[event.code] : undefined;
+  const name = digit ?? (/^[a-z]$/.test(typed) ? typed : place ?? sign ?? typed);
   return `${event.shiftKey ? 'shift+' : ''}${name}`;
 }
 
@@ -130,9 +162,9 @@ export function modToText(mod) {
   return [`${HEADER}: ${oneLine(mod.name) || 'My mod'}`, ...MOD_FILES.filter(name => files[name].trim()).map(name => `=== ${name}\n${files[name].trim()}`)].join('\n\n') + '\n';
 }
 
-// { mod, files: the names it had, problems: what is left out, error: why it is no mod }. before: the mod it changes, when it isn't a whole one. A script from outside never brings along that it may sail the boat
+// { mod, files: the names it had, problems: what is left out, error: why it is no mod }. mine: the mod it changes, when it isn't a whole one
 export function modFromText(text, mine = emptyMod()) {
-  if (text.length > MAX_CHARACTERS) return { error: 'tooLong' };
+  if (text.length > 2 * MAX_MOD_BYTES) return { error: 'tooLong' };
   const parts = text.replace(/\r\n?/g, '\n').split(/^===\s*([\w.-]+)[ =]*$/m);
   const found = {};
   const problems = [];
@@ -143,7 +175,7 @@ export function modFromText(text, mine = emptyMod()) {
     else problems.push(`"${name.slice(0, 40)}" is not a file of a mod.`);
   }
   const name = /^.*MarineVerse mod \d+:(.*)$/m.exec(parts[0])?.[1];
-  const before = name === undefined ? mine : { ...emptyMod(), imageHosts: mine.imageHosts, ...(found['script.js'] === mine.script.trim() && { script: mine.script, scriptMaySail: mine.scriptMaySail }) };
+  const before = name === undefined ? mine : emptyMod();
   const files = MOD_FILES.filter(file => Object.hasOwn(found, file));
   if (!files.length) return { error: 'noMod' };
   let layout = before.layout;
@@ -151,18 +183,14 @@ export function modFromText(text, mine = emptyMod()) {
     try { layout = readLayout(JSON.parse(found['layout.json']), problems); } catch (error) { problems.push(`layout.json: ${error.message}`); }
   }
   problems.push(...readKeys(found['keys.json'] ?? '').problems, ...readImages(found['images.json'] ?? '').problems, ...readWidgets(found['widgets.json'] ?? '').problems);
-  return {
-    files, problems,
-    mod: { name: name === undefined ? before.name : oneLine(name), layout, css: found['style.css'] ?? before.css, keys: found['keys.json'] ?? before.keys, script: found['script.js'] ?? before.script,
-      images: found['images.json'] ?? before.images, widgets: found['widgets.json'] ?? before.widgets, imageHosts: before.imageHosts,
-      scriptMaySail: found['script.js'] === undefined || found['script.js'] === before.script.trim() ? before.scriptMaySail : false },
-  };
+  const mod = { name: name === undefined ? before.name : oneLine(name), layout, css: found['style.css'] ?? before.css, keys: found['keys.json'] ?? before.keys, script: found['script.js'] ?? before.script,
+    images: found['images.json'] ?? before.images, widgets: found['widgets.json'] ?? before.widgets };
+  return modBytes(mod) > MAX_MOD_BYTES ? { error: 'tooLong' } : { files, problems, mod };
 }
 
 // What was kept in this browser, whatever is in it
 export function readMod(given) {
-  const text = value => (typeof value === 'string' ? value.slice(0, MAX_CHARACTERS) : '');
+  const text = value => (typeof value === 'string' ? value : '');
   if (!isObject(given)) return emptyMod();
-  return { name: oneLine(text(given.name)), layout: readLayout(isObject(given.layout) ? given.layout : undefined), css: text(given.css), keys: text(given.keys), script: text(given.script), images: text(given.images), widgets: text(given.widgets),
-    scriptMaySail: given.scriptMaySail === true, imageHosts: (Array.isArray(given.imageHosts) ? given.imageHosts : []).filter(host => typeof host === 'string') };
+  return { name: oneLine(text(given.name)), layout: readLayout(isObject(given.layout) ? given.layout : undefined), css: text(given.css), keys: text(given.keys), script: text(given.script), images: text(given.images), widgets: text(given.widgets) };
 }

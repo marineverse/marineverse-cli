@@ -16,9 +16,7 @@ import { copies, copyOf, modules, websiteIsHere, withImports } from '../scripts/
 
 const storage = process.platform === 'win32' ? 'keyring' : 'file';
 const inheritedEnvironment = Object.fromEntries(Object.entries(process.env).filter(([key]) => key.startsWith('MARINEVERSE_')));
-// What a person allowed is not part of what is saved
-const contentOf = ({ scriptMaySail, imageHosts, ...content }) => content;
-const mine = { ...contentOf(emptyMod()), name: 'Mine', css: '[data-bar] { color: red; }', script: "mv.command('tack')" };
+const mine = { ...emptyMod(), name: 'Mine', css: '[data-bar] { color: red; }', script: "mv.command('tack')" };
 const text = 'MarineVerse mod 1: Night\n\n=== style.css\n[data-bar] { color: blue; }\n\n=== keys.json\n{ "t": "tack" }\n';
 
 // A pretend server that keeps one mod
@@ -116,13 +114,13 @@ test('import shows what it is and asks; a whole mod replaces the saved one', asy
   const path = await file(text);
   const no = await mods(['import', path], false);
   assert.deepEqual([no.code, no.stdout, no.asked], [2, '', ['Save it on your account?']]);
-  assert.match(no.stderr, /The mod "Night"\. It replaces all[\s\S]*style\.css\s+27\nkeys\.json\s+15\nCANCELLED: Nothing was changed/);
+  assert.match(no.stderr, /The mod "Night"\. It replaces all[\s\S]*style\.css\s+27\nkeys\.json\s+15\nGood to know:\n- keys\.json: these keys sail your boat: t \(tack\)\.\nCANCELLED: Nothing was changed/);
   assert.equal(puts().length, 0);
 
   const yes = await mods(['import', path], true);
   assert.equal(yes.code, 0, yes.stderr);
   assert.match(yes.stdout, /^Saved the mod "Night" on your account\. Open website tabs change by themselves, within seconds or when you come back to the tab, unless/);
-  assert.deepEqual(puts()[0].body, { mod: { content: contentOf(modFromText(text).mod), enabled: true }, version: 3 });
+  assert.deepEqual(puts()[0].body, { mod: { content: modFromText(text).mod, enabled: true }, version: 3 });
   assert.equal(saved.content.script, '');
 });
 
@@ -138,7 +136,7 @@ test('a text with only some files changes only those', async () => {
 test('a first mod is saved too', async () => {
   saved = null;
   assert.equal((await mods(['import', await file(text), '--yes'])).code, 0);
-  assert.deepEqual(saved.content, contentOf(modFromText(text).mod));
+  assert.deepEqual(saved.content, modFromText(text).mod);
   assert.equal(puts()[0].body.version, null);
 });
 
@@ -211,7 +209,7 @@ test('check names every problem and what to know of someone else’s mod, withou
 a { background: URL(https://x.example.com/a.png) }
 
 === keys.json
-{ "t": "rm" }
+{ "t": "rm", "g": "gybe", "a": "" }
 
 === script.js
 fetch('https://x.example.com'); mv.command('tack')
@@ -228,9 +226,9 @@ hello
   const { code, stdout } = await mods(['check', path]);
   assert.equal(code, 0);
   for (const said of [/"other\.txt" is not a file of a mod/, /unknown readings: nope/, /"rm" is not something a mod can do/, /images\.json: "BAD"/, /widgets\.json: "a" needs/,
-    /style\.css uses @import url\(:/, /script\.js uses fetch/, /wants to sail your boat/, /You allow a script to sail the boat on the website, in each browser/, /images come from pics\.example\.com\. You allow that site on the website, in each browser/]) assert.match(stdout, said);
+    /style\.css uses @import url\(:/, /script\.js uses fetch/, /these keys sail your boat: g \(gybe\)/, /take the place of keys of the view: a\./, /wants to sail your boat/, /You allow a script to sail the boat on the website, in each browser/, /images come from pics\.example\.com\. You allow that site on the website, in each browser/]) assert.match(stdout, said);
   const { mod_check: check } = (await mods(['check', path, '--json'])).json().data;
-  assert.deepEqual([check.name, check.whole, check.files.length, check.problems.length, check.warnings.length], ['Bad', true, 6, 5, 5]);
+  assert.deepEqual([check.name, check.whole, check.files.length, check.problems.length, check.warnings.length], ['Bad', true, 6, 5, 7]);
   assert.equal(requests.length, 0);
   assert.deepEqual((await mods(['check', await file('=== style.css\n/* url( */ a { color: red }'), '--json'])).json().data.mod_check.warnings, []);
 });
@@ -263,14 +261,14 @@ test('delete asks first', async () => {
 test('every example is a mod without problems, and goes in as it is printed', async () => {
   const names = (await mods(['examples', '--json'])).json().data.mod_examples;
   assert.equal((await mods(['examples'])).stdout, `${names.join('\n')}\n`);
-  assert.ok(names.includes('Gaming') && names.includes('css/Gaming') && names.includes('script/VMG tile'));
+  assert.ok(names.includes('Gaming') && names.includes('css/Gaming') && names.includes('widgets/Bridge'));
   for (const name of names) {
     const { code, stdout } = await mods(['examples', name.toUpperCase()]);
     assert.equal(code, 0);
     const { mod_check: check } = (await mods(['check', await file(stdout), '--json'])).json().data;
     assert.deepEqual([name, check.whole, check.problems], [name, !name.includes('/'), []]);
   }
-  assert.match((await mods(['examples', 'nope'])).stderr, /Choose one of: Minimalist/);
+  assert.match((await mods(['examples', 'nope'])).stderr, /Choose one of: .*Gaming, .*css\/Gaming/);
 });
 
 test('the guide, whole or one part', async () => {

@@ -65,6 +65,8 @@ export function freeSpot({ width, height, near = 'bottom' }, room, taken) {
   return best && { left: best.left, top: best.top };
 }
 
+// Older Safari doesn't tell
+export const zoomOf = element => element.currentCSSZoom ?? (element.offsetWidth ? element.getBoundingClientRect().width / element.offsetWidth : 1);
 export const roomOf = (frame) => (frame.querySelector('[data-picture]') ?? frame).getBoundingClientRect();
 // A part can be two elements (the boat card and its details): the first that shows
 export const elementOf = (frame, id) => [...frame.querySelectorAll(`[data-part="${id}"]`)].find(element => element.getBoundingClientRect().width > 0) ?? null;
@@ -80,26 +82,43 @@ export function boxesOf(frame) {
   return boxes;
 }
 
-// On a phone, widgets that the layout doesn't place there go where there is room, smaller if need be, or are not shown
-const PHONE_SHARES = [0.5, 0.36, 0.27];
-export function fitWidgets(frame, widgets, parts) {
+// Smaller, before a widget isn't shown at all: parts of its own size, but on a phone not over this much of the view
+const SMALLER = [1, 0.8, 0.65, 0.5];
+const PHONE_SHARE = 0.4;
+// About where the sailor's boat is in the picture, to look at
+export function boatBox({ left, top, width, height }) {
+  const wide = Math.min(width * 0.32, height * 0.3);
+  return { left: left + (width - wide) / 2, top: top + height * 0.22, width: wide, height: height * 0.38 };
+}
+// What is open for a moment, over the rest. Nothing moves out of its way
+export const OPENED = ['panel', 'menu-panel'];
+
+// Widgets that would lie over a control, the boat or each other go where there is room, smaller if need be, or are not shown. Those that the layout places stay
+export function fitWidgets(frame, widgets, parts, { phone }) {
   const room = roomOf(frame);
-  const taken = boxesOf(frame).filter(({ id }) => !widgets.some(widget => widget.id === id && !parts[id]?.at));
+  const taken = [boatBox(room), ...boxesOf(frame).filter(({ id }) => !OPENED.includes(id) && !widgets.some(widget => widget.id === id && !parts[id]?.at))];
   for (const { id, near } of widgets) {
     const element = frame.querySelector(`[data-part="${id}"]`);
     if (!element || parts[id]?.at) continue;
-    const { offsetWidth: width, offsetHeight: height } = element;
+    // Its own place first, without what was done to it here before
+    if (element.style.getPropertyValue('--fit')) { for (const name of ['--fit', 'translate', 'scale', 'visibility']) element.style.removeProperty(name); }
+    const box = element.getBoundingClientRect();
+    if (!box.width) continue;
+    const clear = one => !taken.some(other => one.left < other.left + other.width && one.left + one.width > other.left && one.top < other.top + other.height && one.top + one.height > other.top);
+    if ((!phone || box.width <= room.width * PHONE_SHARE) && clear(box) && box.left >= room.left && box.left + box.width <= room.left + room.width) { taken.push({ id, left: box.left, top: box.top, width: box.width, height: box.height }); continue; }
     let spot = null;
     let scale = 1;
-    for (const share of PHONE_SHARES) {
-      scale = Math.min(1, room.width * share / width);
-      spot = freeSpot({ width: width * scale, height: height * scale, near }, room, taken);
+    for (const part of SMALLER) {
+      scale = Math.min(part, phone ? room.width * PHONE_SHARE * part / box.width : part);
+      spot = freeSpot({ width: box.width * scale, height: box.height * scale, near }, room, taken);
       if (spot) break;
     }
-    element.style.visibility = spot ? '' : 'hidden';
-    if (!spot) continue;
-    Object.assign(element.style, { left: `${spot.left - room.left}px`, top: `${spot.top - room.top}px`, right: 'auto', bottom: 'auto', transformOrigin: '0 0', transform: `scale(${scale})` });
-    taken.push({ id, left: spot.left, top: spot.top, width: width * scale, height: height * scale });
+    element.style.setProperty('--fit', '1');
+    if (!spot) { element.style.visibility = 'hidden'; continue; }
+    element.style.scale = `${scale}`;
+    const small = element.getBoundingClientRect();
+    element.style.translate = `${spot.left - small.left}px ${spot.top - small.top}px`;
+    taken.push({ id, left: spot.left, top: spot.top, width: box.width * scale, height: box.height * scale });
   }
 }
 
@@ -126,7 +145,7 @@ export function placeParts(frame, parts, shifts) {
     const same = before && elements.length === before.elements.length && elements.every(one => before.elements.includes(one));
     if (same && Math.abs(shift[0] - x) < 0.5 && Math.abs(shift[1] - y) < 0.5) continue;
     // translate counts in the element's own, zoomed pixels
-    const zoom = element.currentCSSZoom ?? 1;
+    const zoom = zoomOf(element);
     elements.forEach((one) => { one.style.translate = `${shift[0] / zoom}px ${shift[1] / zoom}px`; });
     shifts.set(id, { elements, shift });
   }
