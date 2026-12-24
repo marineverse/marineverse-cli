@@ -1,6 +1,6 @@
 # Correcting the Globe map
 
-For sailors who may edit the map: seamarks, ports and anchorages, open water where our map wrongly has land, and land where it wrongly has water. It needs normal `marineverse login`; run it again if an older session needs updated permissions. Without a permission `status` says how to ask for one.
+For sailors who may edit the map: seamarks, ports, marinas and anchorages, open water where our map wrongly has land, and land where it wrongly has water. It needs normal `marineverse login`; run it again if an older session needs updated permissions. Without a permission `status` says how to ask for one.
 
 ```sh
 marineverse globe map editor status --json
@@ -45,7 +45,7 @@ One GeoJSON FeatureCollection, coordinates as `[longitude, latitude]`. `properti
 
 Mark `category` is north, east, south or west for cardinal marks, port or starboard for lateral marks. Don't derive a colour from the side: it differs by region. `lights` is always the complete list, every light with all its fields; left out it stays as it is, and `[]` means no light. Keep a light's `number`, and give a new light none. Fields: `colour`, `character` (F, Fl, LFl, Iso, Oc, Q, VQ ...), `group`, `period` (s), `height` (m), `range` (nm). A sector light has one entry per sector with `sector_start` and `sector_end`: bearings from the boat to the light, clockwise.
 
-Port `type` is port or anchorage. `rank` is how far out it shows: 3 world, 5 country, 7 region, 9 coast, 11 local.
+Port `type` is port, marina or anchorage: sailors can teleport to a port, but only sail to a marina or an anchorage. `rank` is how far out it shows: 3 world, 5 country, 7 region, 9 coast, 11 local.
 
 ## Finding water
 

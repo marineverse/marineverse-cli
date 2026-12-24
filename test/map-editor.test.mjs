@@ -25,7 +25,7 @@ const land = { type: 'Feature', id: 'land/1', properties: { layer: 'land' }, geo
 const marina = { type: 'Feature', properties: { layer: 'open-water', origin: 'drawn', name: 'Marina' }, geometry: { type: 'Polygon', coordinates: [square(-0.82, 50.8, 0.002)] } };
 const collection = (...features) => ({ type: 'FeatureCollection', features });
 const status = { admin: false, permissions: [{ level: 'apply', kinds: ['seamark', 'port'], whole_world: false, region: { type: 'MultiPolygon', coordinates: [[square(-1, 50.7, 0.5)]] } }],
-  limits: { items_out: 500, marks: 100, ports: 10, water_polygons: 500, range_km: 12.5, land_splits_out: 4000, land_points_out: 400000, upload_bytes: 5000000, waiting: 20, applying: 3,
+  limits: { items_out: 500, marks: 100, ports: 25, water_polygons: 500, range_km: 12.5, land_splits_out: 4000, land_points_out: 400000, upload_bytes: 5000000, waiting: 20, applying: 3,
     direct_water: { area_km2: 5, points: 1000, across_km: 15, splits: 250, touched_points: 200000 } }, mark_types: ['light_major', 'beacon_lateral'] };
 
 // A pretend map editor, answering as the server will. lose: what happens to the next submissions:
@@ -127,7 +127,7 @@ test('status shows what may be edited, where, and the limits; without a permissi
   const result = await editor('status');
   assert.equal(result.code, 0, result.stderr);
   assert.match(result.stdout, /Apply changes to marks, ports, in:\n {4}latitude 50\.700 to 51\.200, longitude -1\.000 to -0\.500/);
-  assert.match(result.stdout, /12\.5 km range[\s\S]*100 marks, 10 ports[\s\S]*light_major/);
+  assert.match(result.stdout, /12\.5 km range[\s\S]*100 marks, 25 ports[\s\S]*light_major/);
   assert.equal(requests[0].authorization, 'Bearer access');
   assert.deepEqual((await editor('status', '--json')).json().data.map_editor, status);
   answers['map-editor'] = [200, { ...status, permissions: [{ level: 'apply', kinds: ['land'], whole_world: true, region: null }], admin: true }];

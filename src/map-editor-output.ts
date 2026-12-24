@@ -20,7 +20,7 @@ const errors: Record<string, (detail: any) => string> = {
   no_version: () => 'The "version" is missing, so nobody can tell whether it changed since. Keep it, or export again.',
   unknown_id: () => 'This id isn\'t on the map. Leave "id" out to add something new.',
   unknown_layer: () => '"layer" should be mark, port, open-water, new-land or land.',
-  unknown_type: detail => detail?.field ? `Unknown ${safe(detail.field)}. Export a similar mark to see which values are used.` : 'Unknown type. Ports are port or anchorage; marineverse globe map editor status lists the mark types.',
+  unknown_type: detail => detail?.field ? `Unknown ${safe(detail.field)}. Export a similar mark to see which values are used.` : 'Unknown type. Ports are port, marina or anchorage; marineverse globe map editor status lists the mark types.',
   invalid_position: () => 'The position should be [longitude, latitude].',
   invalid_lights: () => '"lights" should be a list of lights.',
   incomplete_light: () => 'Give each new or changed light completely, with at least "colour" and "character".',
