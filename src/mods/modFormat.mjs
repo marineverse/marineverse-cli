@@ -1,10 +1,12 @@
 // Copied from marineverse-frontend/src/globe3d/mods/modFormat.mjs by scripts/copy-mods.mjs. Change it there.
 import { readImages } from './modImages.mjs';
+import { readPicture } from './modPicture.mjs';
 import { PLACES } from './modPlaces.mjs';
 import { readWidgets, WIDGET_PREFIX } from './modWidgets.mjs';
 
 // A mod of the Globe boat's 3D view: what is shown, where and how big (layout), its look (css), shortcuts (keys), a script, images, and instruments
-// it adds (widgets). It is kept in this
+// it adds (widgets), and how the sea and the sky are coloured (shaders: glsl for WebGL, wgsl for WebGPU), and how the
+// whole picture is adjusted (picture, modPicture.mjs). It is kept in this
 // browser (modStore.mjs) and shared as one text (modToText, modFromText). css, keys and script stay as the person wrote them; what is not
 // allowed in them is left out when they are used: modCss.mjs, readKeys, modScript.mjs, modImages.mjs, modWidgets.mjs.
 
@@ -19,7 +21,7 @@ export const MOD_SCREENS = ['desktop', 'phone'];
 export const PHONE_MAX_WIDTH = 700;
 export const PHONE_MAX_HEIGHT = 500;
 export const MOD_SIZE = { min: 0.5, max: 3, step: 0.1 };
-export const MOD_FILES = ['layout.json', 'style.css', 'keys.json', 'script.js', 'images.json', 'widgets.json'];
+export const MOD_FILES = ['layout.json', 'style.css', 'keys.json', 'script.js', 'images.json', 'widgets.json', 'picture.json', 'shader.glsl', 'shader.wgsl'];
 // Of the whole mod as JSON, in UTF-8: as the server counts it (GlobeMod)
 export const MAX_MOD_BYTES = 100 * 1024;
 export const modBytes = mod => new TextEncoder().encode(JSON.stringify(mod)).length;
@@ -28,7 +30,7 @@ const MAX_KEYS = 60;
 // The view as it is without a mod
 export const defaultScreen = () => ({ bar: ['hdg', 'sog', 'awa'], details: MOD_READINGS.filter(id => id !== 'sails'), sizes: {}, parts: {} });
 export const defaultLayout = () => ({ desktop: defaultScreen(), phone: defaultScreen() });
-export const emptyMod = () => ({ name: '', layout: defaultLayout(), css: '', keys: '', script: '', images: '', widgets: '' });
+export const emptyMod = () => ({ name: '', layout: defaultLayout(), css: '', keys: '', script: '', images: '', widgets: '', picture: '', glsl: '', wgsl: '' });
 // What the person allows a mod is not in it, so that nobody can bring it along: allowed, in modStore.mjs
 
 const isObject = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -158,7 +160,7 @@ const HEADER = 'MarineVerse mod 1';
 const oneLine = text => String(text).replace(/[^\p{L}\p{N}\p{P}\p{Zs}\p{S}]/gu, '').trim().slice(0, 60);
 
 export function modToText(mod) {
-  const files = { 'layout.json': JSON.stringify(mod.layout, null, 2), 'style.css': mod.css, 'keys.json': mod.keys, 'script.js': mod.script, 'images.json': mod.images, 'widgets.json': mod.widgets };
+  const files = { 'layout.json': JSON.stringify(mod.layout, null, 2), 'style.css': mod.css, 'keys.json': mod.keys, 'script.js': mod.script, 'images.json': mod.images, 'widgets.json': mod.widgets, 'picture.json': mod.picture, 'shader.glsl': mod.glsl, 'shader.wgsl': mod.wgsl };
   return [`${HEADER}: ${oneLine(mod.name) || 'My mod'}`, ...MOD_FILES.filter(name => files[name].trim()).map(name => `=== ${name}\n${files[name].trim()}`)].join('\n\n') + '\n';
 }
 
@@ -182,9 +184,9 @@ export function modFromText(text, mine = emptyMod()) {
   if (found['layout.json'] !== undefined) {
     try { layout = readLayout(JSON.parse(found['layout.json']), problems); } catch (error) { problems.push(`layout.json: ${error.message}`); }
   }
-  problems.push(...readKeys(found['keys.json'] ?? '').problems, ...readImages(found['images.json'] ?? '').problems, ...readWidgets(found['widgets.json'] ?? '').problems);
+  problems.push(...readKeys(found['keys.json'] ?? '').problems, ...readImages(found['images.json'] ?? '').problems, ...readWidgets(found['widgets.json'] ?? '').problems, ...readPicture(found['picture.json']).problems);
   const mod = { name: name === undefined ? before.name : oneLine(name), layout, css: found['style.css'] ?? before.css, keys: found['keys.json'] ?? before.keys, script: found['script.js'] ?? before.script,
-    images: found['images.json'] ?? before.images, widgets: found['widgets.json'] ?? before.widgets };
+    images: found['images.json'] ?? before.images, widgets: found['widgets.json'] ?? before.widgets, picture: found['picture.json'] ?? before.picture, glsl: found['shader.glsl'] ?? before.glsl, wgsl: found['shader.wgsl'] ?? before.wgsl };
   return modBytes(mod) > MAX_MOD_BYTES ? { error: 'tooLong' } : { files, problems, mod };
 }
 
@@ -192,5 +194,5 @@ export function modFromText(text, mine = emptyMod()) {
 export function readMod(given) {
   const text = value => (typeof value === 'string' ? value : '');
   if (!isObject(given)) return emptyMod();
-  return { name: oneLine(text(given.name)), layout: readLayout(isObject(given.layout) ? given.layout : undefined), css: text(given.css), keys: text(given.keys), script: text(given.script), images: text(given.images), widgets: text(given.widgets) };
+  return { name: oneLine(text(given.name)), layout: readLayout(isObject(given.layout) ? given.layout : undefined), css: text(given.css), keys: text(given.keys), script: text(given.script), images: text(given.images), widgets: text(given.widgets), picture: text(given.picture), glsl: text(given.glsl), wgsl: text(given.wgsl) };
 }

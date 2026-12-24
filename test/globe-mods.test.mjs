@@ -10,12 +10,14 @@ import { run } from '../dist/cli.js';
 import { MarineVerseClient } from '../dist/client.js';
 import { Auth } from '../dist/auth.js';
 import { setEnvironment } from '../dist/config.js';
-import { fileTexts } from '../dist/globe-mods.js';
+import { FIELDS } from '../dist/globe-mods.js';
 import { emptyMod, MOD_FILES, modFromText, modToText } from '../dist/mods/modFormat.mjs';
 import { copies, copyOf, modules, websiteIsHere, withImports } from '../scripts/copy-mods.mjs';
 
 const storage = process.platform === 'win32' ? 'keyring' : 'file';
 const inheritedEnvironment = Object.fromEntries(Object.entries(process.env).filter(([key]) => key.startsWith('MARINEVERSE_')));
+// As a whole mod is sent: without what it doesn't have
+const sent = mod => Object.fromEntries(Object.entries(mod).filter(([, value]) => value !== ''));
 const mine = { ...emptyMod(), name: 'Mine', css: '[data-bar] { color: red; }', script: "mv.command('tack')" };
 const text = 'MarineVerse mod 1: Night\n\n=== style.css\n[data-bar] { color: blue; }\n\n=== keys.json\n{ "t": "tack" }\n';
 
@@ -120,8 +122,8 @@ test('import shows what it is and asks; a whole mod replaces the saved one', asy
   const yes = await mods(['import', path], true);
   assert.equal(yes.code, 0, yes.stderr);
   assert.match(yes.stdout, /^Saved the mod "Night" on your account\. Open website tabs change by themselves, within seconds or when you come back to the tab, unless/);
-  assert.deepEqual(puts()[0].body, { mod: { content: modFromText(text).mod, enabled: true }, version: 3 });
-  assert.equal(saved.content.script, '');
+  assert.deepEqual(puts()[0].body, { mod: { content: sent(modFromText(text).mod), enabled: true }, version: 3 });
+  assert.equal('script' in saved.content, false);
 });
 
 test('a text with only some files changes only those', async () => {
@@ -133,10 +135,100 @@ test('a text with only some files changes only those', async () => {
   assert.deepEqual(saved.content, { ...mine, css: 'a { color: green }', script: 'mv.command("gybe")' });
 });
 
+test('an import of some files keeps all that the server has, also what this version does not know', async () => {
+  const theirs = { ...mine, wgsl: 'fn sky() {}', scent: 'salt', layout: { ...mine.layout, desktop: { ...mine.layout.desktop, later: 1 } } };
+  saved.content = theirs;
+  assert.equal((await mods(['import', await file('=== style.css\nb{}\n\n=== shader.glsl\nvec3 sky() {}'), '--yes'])).code, 0);
+  assert.deepEqual(puts()[0].body.mod.content, { ...theirs, css: 'b{}', glsl: 'vec3 sky() {}' });
+});
+
+test('shaders are files of a mod', async () => {
+  const path = await file('MarineVerse mod 1: Sea\n\n=== shader.glsl\nvec3 sky() {}\n\n=== shader.wgsl\nfn sky() {}\n');
+  assert.deepEqual((await mods(['check', path, '--json'])).json().data.mod_check.files, [{ file: 'shader.glsl', bytes: 13 }, { file: 'shader.wgsl', bytes: 11 }]);
+  assert.equal((await mods(['import', path, '--yes'])).code, 0);
+  assert.equal((await mods(['export'])).stdout, modToText(modFromText(await readFile(path, 'utf8')).mod));
+});
+
+test('look and set list what there is, of the saved mod or of an empty one', async () => {
+  saved.content = { ...mine, picture: '{ "sea": { "contrast": 30 } }' };
+  const looks = await mods(['look']);
+  assert.deepEqual([looks.code, looks.stderr], [0, '']);
+  assert.match(looks.stdout, /^Now:\n {2}everything: as it is\n[\s\S]*Starry night/);
+  assert.match((await mods(['set', 'sea'])).stdout, /For sea[\s\S]*contrast: 30 \(-100 to 100\)/);
+  assert.match((await mods(['set', '--json'])).json().data.text, /contrast: 0 \(-100 to 100\)/);
+  const range = await mods(['set', 'contrast']);
+  assert.deepEqual([range.code, range.stderr], [2, 'INVALID_USAGE: contrast is a number from -100 to 100. It is 0 now.\n']);
+  saved = null;
+  assert.match((await mods(['look'])).stdout, /everything: as it is/);
+  assert.match((await mods(['set'])).stdout, /For everything/);
+  assert.equal(puts().length, 0);
+});
+
+test('look and set change one thing of the saved mod and keep the rest, also what this version does not know', async () => {
+  const theirs = { ...mine, scent: 'salt' };
+  saved = { ...saved, content: theirs, enabled: false };
+  const look = await mods(['look', 'starry night', 'sky'], true);
+  assert.deepEqual([look.code, look.stderr, look.asked], [0, 'sky: Starry night.\n', ['Save it on your account?']]);
+  assert.match(look.stdout, /^sky: Starry night\. Saved the mod "Mine" on your account\. Open website tabs change by themselves/);
+  const { mod, version } = puts()[0].body;
+  assert.deepEqual([version, mod.enabled], [3, true]);
+  const { glsl, wgsl, ...rest } = mod.content;
+  assert.ok(glsl.startsWith('// == sky') && wgsl.startsWith('// == sky'));
+  const { glsl: _g, wgsl: _w, ...same } = theirs;
+  assert.deepEqual(rest, same);
+
+  const { data } = (await mods(['set', 'brush size', '1.5', 'sky', '--yes', '--json'])).json();
+  assert.deepEqual([data.done, data.mod_saved.version], ['sky: Brush size 1.5 (was 1).', 5]);
+  assert.match(saved.content.wgsl, /= 1\.5;/);
+  for (const args of [['set', 'temperature', '-20', 'sea', '--yes'], ['--json', 'set', '--yes', 'contrast', '-20.5']]) {
+    const result = await mods(args);
+    assert.equal(result.code, 0, result.stderr);
+  }
+  assert.deepEqual(JSON.parse(saved.content.picture), { contrast: -20.5, sea: { temperature: -20 } });
+  assert.equal(saved.content.scent, 'salt');
+});
+
+test('look and set start a mod when there is none', async () => {
+  saved = null;
+  assert.equal((await mods(['set', 'contrast', '20', '--yes'])).code, 0);
+  assert.equal(puts()[0].body.version, null);
+  assert.deepEqual(saved.content, { layout: emptyMod().layout, picture: '{\n  "contrast": 20\n}\n' });
+});
+
+test('look and set save nothing when it can not be done, nobody agrees, or it was changed meanwhile', async () => {
+  for (const [args, message] of [[['look', 'Nope'], /There is no look "Nope"/], [['look', 'Starry night', 'moon'], /There is no part "moon"/], [['set', 'contrast', '400'], /from -100 to 100/], [['set', 'nope', '1'], /There is no "nope"/]]) {
+    const result = await mods([...args, '--yes']);
+    assert.equal(result.code, 2);
+    assert.match(result.stderr, message);
+  }
+  assert.equal((await mods(['set', 'contrast', '20'], false)).code, 2);
+  requests = [];
+  assert.match((await mods(['set', 'contrast', '20'])).stderr, /Add --yes/);
+  await signedIn(['public', 'globe_mods_read']);
+  assert.match((await mods(['look', 'Starry night'], true)).stderr, /Run marineverse login again/);
+  assert.equal(requests.length, 0);
+  assert.equal((await mods(['look'])).code, 0, 'listing only reads');
+  await signedIn();
+  let stderr = '';
+  await run(['node', 'marineverse', 'globe', 'mods', 'set', 'contrast', '20'], { client: env => new MarineVerseClient(env), stdout: assert.fail, stderr: s => stderr += s,
+    isInteractive: () => true, confirm: async () => { saved = { ...saved, version: 9 }; return true; } });
+  assert.match(stderr, /CONFLICT: Your saved mod was changed meanwhile/);
+  assert.equal(saved.content, mine);
+});
+
+test('check tells what is wrong in the picture and in the shaders, of the files it is given', async () => {
+  const problems = async (...args) => (await mods([...args, '--json'])).json().data.mod_check.problems;
+  const wrong = await problems('check', await file('=== picture.json\n{ "contrast": 400, "nope": 1 }\n\n=== shader.wgsl\n\nfn sky(s: Sky, n: Now) -> vec3f { return s.ours;\n'));
+  assert.equal(wrong.filter(problem => problem.startsWith('picture.json')).length, 2);
+  assert.ok(wrong.some(problem => problem.startsWith('shader.wgsl')), wrong.join());
+  saved.content = { ...mine, wgsl: 'fn sky(s: Sky, n: Now) -> vec3f { return s.ours;' };
+  assert.deepEqual(await problems('import', await file('=== style.css\na{}'), '--yes'), []);
+});
+
 test('a first mod is saved too', async () => {
   saved = null;
   assert.equal((await mods(['import', await file(text), '--yes'])).code, 0);
-  assert.deepEqual(saved.content, modFromText(text).mod);
+  assert.deepEqual(saved.content, sent(modFromText(text).mod));
   assert.equal(puts()[0].body.version, null);
 });
 
@@ -167,12 +259,13 @@ test('a mod that was saved elsewhere meanwhile is not overwritten', async () => 
   const code = await run(['node', 'marineverse', 'globe', 'mods', 'import', await file(text)], { client: env => new MarineVerseClient(env), stdout: assert.fail, stderr: s => stderr += s,
     isInteractive: () => true, confirm: async () => { saved = elsewhere; return true; } });
   assert.equal(code, 6);
-  assert.match(stderr, /CONFLICT: Your saved mod was changed meanwhile, so nothing was saved\. Run import again\./);
+  assert.match(stderr, /CONFLICT: Your saved mod was changed meanwhile, so nothing was saved\. Run the same command again\./);
   assert.equal(saved, elsewhere);
 });
 
 test('bytes are those of each file, also when it is emptied or a script has the first line of another', async () => {
-  assert.deepEqual(Object.keys(fileTexts(emptyMod())), MOD_FILES);
+  assert.deepEqual(Object.keys(FIELDS), MOD_FILES);
+  assert.deepEqual(['name', ...Object.values(FIELDS)].sort(), Object.keys(emptyMod()).sort());
   const files = async content => (await mods(['check', await file(content), '--json'])).json().data.mod_check.files;
   assert.deepEqual(await files('=== style.css\n\n=== script.js\nmv.notice("é")'), [{ file: 'style.css', bytes: 0 }, { file: 'script.js', bytes: 15 }]);
   assert.deepEqual(await files('=== script.js\n1 // \\n === style.css'), [{ file: 'script.js', bytes: 21 }]);
@@ -254,13 +347,11 @@ test('a shortcut for a theme that nothing knows is told of, once the whole mod i
 });
 
 test('what the server has is read as a mod before it is used', async () => {
-  saved.content = { css: 'a{}', keys: 7, layout: { desktop: { bar: ['sog', '<img>'] } }, scriptMaySail: true };
+  saved.content = { css: 'a{}', keys: 7, layout: { desktop: { bar: ['sog', '<img>'] } }, scent: 'salt' };
   const { code, stdout } = await mods(['export']);
   assert.equal(code, 0);
   assert.match(stdout, /=== style\.css\na\{\}/);
-  assert.doesNotMatch(stdout, /img|keys\.json/);
-  assert.equal((await mods(['import', await file('=== style.css\nb{}'), '--yes'])).code, 0);
-  assert.deepEqual(Object.keys(puts()[0].body.mod.content), Object.keys(emptyMod()));
+  assert.doesNotMatch(stdout, /img|keys\.json|salt/);
 });
 
 test('what the server refuses is said, and an old session has to log in again', async () => {
@@ -360,7 +451,7 @@ test('pipes: export into import, with or without -, and nothing else on stdout',
     saved = { ...saved, content: { ...mine } };
     const result = await piped(printed.stdout, ...args);
     assert.equal(result.code, 0, result.stderr);
-    assert.deepEqual(saved.content, mine);
+    assert.deepEqual(saved.content, sent(mine));
   }
   assert.equal((await piped('', 'import', '--yes')).code, 6);
 });

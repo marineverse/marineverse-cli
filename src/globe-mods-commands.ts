@@ -1,8 +1,9 @@
 import type { Command } from 'commander';
 import type { MarineVerseClient } from './client.js';
 import { CliError, usage } from './errors.js';
-import { checkMod, modExamples, modGuide, modGuideParts, readModText } from './globe-mods.js';
+import { checkMod, lookStep, modExamples, modGuide, modGuideParts, readModText, settingStep, type ModStep } from './globe-mods.js';
 import { modCheckText, screenText } from './globe-mods-output.js';
+import { safe } from './format.js';
 
 interface CommandHelpers {
   invoke: (command: Command, action: (client: MarineVerseClient) => Promise<unknown>) => Promise<void>;
@@ -13,7 +14,7 @@ interface CommandHelpers {
 }
 
 export function registerGlobeModCommands(globe: Command, { invoke, isInteractive, confirm, stderr, onScreen }: CommandHelpers): void {
-  const mods = globe.command('mods').description('Your own look of the boat’s 3D view: layout, CSS, shortcuts, script, images and widgets, as one text');
+  const mods = globe.command('mods').description('Your own look of the boat’s 3D view: layout, CSS, shortcuts, script, images, widgets, picture and shaders, as one text');
   // Before anything is read: whether someone can be asked, and may do it
   const ready = async (command: Command, client: MarineVerseClient, typedIn = false) => {
     if (!command.opts().yes && typedIn) usage('Nothing was changed. Add --yes: with a mod from a pipe or the keyboard you can\'t be asked. Or name a file.');
@@ -42,6 +43,20 @@ export function registerGlobeModCommands(globe: Command, { invoke, isInteractive
     .action((part, _opts, command) => invoke(command, async () => shown(command, modGuide(part))));
   mods.command('examples [name]').description('List example mods and files of mods, or print one as text')
     .action((name, _opts, command) => invoke(command, async () => shown(command, modExamples(name))));
+  const change = (command: Command, make: ModStep) => invoke(command, async client => {
+    await ready(command, client);
+    return client.globeMods.change(make, async done => {
+      if (command.opts().yes) return;
+      stderr(`${safe(done)}\n`);
+      await agree(command, 'Save it on your account?');
+    });
+  });
+  mods.command('look [name] [part]').description('List the looks for the sea, the sky and the whole picture, or put one on your saved mod: look "Starry night" sky. An open page shows it at once (login required)')
+    .option('--yes', 'Save it without being asked')
+    .action((name, part, _opts, command) => name === undefined ? invoke(command, async client => shown(command, await client.globeMods.looks())) : change(command, lookStep(name, part)));
+  mods.command('set [name] [value] [part]').description('List the sliders of the look and the picture, of one part with its name, or move one in your saved mod: set contrast 20, set "brush size" 1.5 sky. An open page shows it at once (login required)')
+    .option('--yes', 'Save it without being asked')
+    .action((name, value, part, _opts, command) => value === undefined ? invoke(command, async client => shown(command, await client.globeMods.settings(name))) : change(command, settingStep(name, value, part)));
   mods.command('delete').description('Delete your saved mod (login required)').option('--yes', 'Delete it without being asked')
     .action((_opts, command) => invoke(command, async client => {
       await ready(command, client);
@@ -53,7 +68,9 @@ Examples:
   marineverse globe mods examples Gaming > my-mod.txt
   marineverse globe mods check my-mod.txt
   marineverse globe mods import my-mod.txt
-  marineverse globe mods export | marineverse globe mods check`);
+  marineverse globe mods export | marineverse globe mods check
+  marineverse globe mods look "Starry night" sky
+  marineverse globe mods set temperature -20 sea`);
   mods.action(() => mods.outputHelp());
   mods.helpCommand(true);
 }

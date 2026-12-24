@@ -3,38 +3,60 @@ import { modFromText } from './modFormat.mjs';
 import adventure from './examples/adventure.mjs';
 import agihumans from './examples/agihumans.mjs';
 import agillms from './examples/agillms.mjs';
+import anime from './examples/anime.mjs';
+import animesky from './examples/animesky.mjs';
+import atlantic from './examples/atlantic.mjs';
+import aurora from './examples/aurora.mjs';
 import bosskey from './examples/bosskey.mjs';
 import bridge from './examples/bridge.mjs';
+import cartoon from './examples/cartoon.mjs';
 import chart from './examples/chart.mjs';
 import christmas from './examples/christmas.mjs';
 import cinema from './examples/cinema.mjs';
 import classic from './examples/classic.mjs';
+import comic from './examples/comic.mjs';
 import commander from './examples/commander.mjs';
 import cozy from './examples/cozy.mjs';
 import desktop2001 from './examples/desktop2001.mjs';
 import eighties from './examples/eighties.mjs';
 import flightsim from './examples/flightsim.mjs';
 import frosted from './examples/frosted.mjs';
+import galaxy from './examples/galaxy.mjs';
 import gaming from './examples/gaming.mjs';
 import glasses from './examples/glasses.mjs';
+import glownight from './examples/glownight.mjs';
+import glowsea from './examples/glowsea.mjs';
+import gold from './examples/gold.mjs';
+import greatwave from './examples/greatwave.mjs';
 import helm from './examples/helm.mjs';
+import impressionist from './examples/impressionist.mjs';
 import jet from './examples/jet.mjs';
+import lagoon from './examples/lagoon.mjs';
 import lcd from './examples/lcd.mjs';
+import manga from './examples/manga.mjs';
+import mangasea from './examples/mangasea.mjs';
 import minimal from './examples/minimal.mjs';
 import nineties from './examples/nineties.mjs';
 import noughties from './examples/noughties.mjs';
 import openbridge from './examples/openbridge.mjs';
+import painted from './examples/painted.mjs';
+import pencil from './examples/pencil.mjs';
 import pirate from './examples/pirate.mjs';
+import pixels from './examples/pixels.mjs';
 import race from './examples/race.mjs';
 import radar from './examples/radar.mjs';
 import regatta from './examples/regatta.mjs';
+import retro from './examples/retro.mjs';
 import scifi from './examples/scifi.mjs';
+import starry from './examples/starry.mjs';
 import storybook from './examples/storybook.mjs';
 import teletext from './examples/teletext.mjs';
 import tens from './examples/tens.mjs';
 import traveller from './examples/traveller.mjs';
 import twenties from './examples/twenties.mjs';
+import watercolour from './examples/watercolour.mjs';
 import weather from './examples/weather.mjs';
+import woodblock from './examples/woodblock.mjs';
 
 // What to start from: whole mods, each as its text in examples/, and for each file a few of its own. group: what kind of look it is, and label: its name, where it has one, both keys in GlobeMods. Those of the files are code, so in English
 
@@ -137,6 +159,7 @@ const BRIDGE_WIDGETS = json({
   speed: { use: 'speed-gauge', at: 'bottom', size: 170, move: [-208, 0] },
   wind: { use: 'gauge', at: 'bottom', size: 170, move: [208, 0], bind: 'tws', label: 'TWS kt', set: { maxValue: 40 } },
 });
+
 export const MOD_EXAMPLES = [
   // On top, without a group, for the season
   { id: 'christmas', text: christmas },
@@ -174,12 +197,36 @@ export const MOD_EXAMPLES = [
   { id: 'bosskey', group: 'looksFun', text: bosskey },
   { id: 'agihumans', group: 'looksFun', text: agihumans },
   { id: 'agillms', group: 'looksFun', text: agillms },
+  { id: 'anime', group: 'looksPicture', text: anime },
+  { id: 'manga', group: 'looksPicture', text: manga },
+  { id: 'greatwave', group: 'looksPicture', text: greatwave },
+  { id: 'impressionist', group: 'looksPicture', text: impressionist },
+  { id: 'starry', group: 'looksPicture', text: starry },
+  { id: 'watercolour', group: 'looksPicture', text: watercolour },
+  { id: 'comic', group: 'looksPicture', text: comic },
+  { id: 'cartoon', group: 'looksPicture', text: cartoon },
+  { id: 'pencil', group: 'looksPicture', text: pencil },
+  { id: 'pixels', group: 'looksPicture', text: pixels },
+  { id: 'mangasea', group: 'looksMixed', text: mangasea },
+  { id: 'animesky', group: 'looksMixed', text: animesky },
+  { id: 'painted', group: 'looksMixed', text: painted },
+  { id: 'glownight', group: 'looksMixed', text: glownight },
+  { id: 'lagoon', group: 'looksSea', text: lagoon },
+  { id: 'glowsea', group: 'looksSea', text: glowsea },
+  { id: 'gold', group: 'looksSea', text: gold },
+  { id: 'atlantic', group: 'looksSea', text: atlantic },
+  { id: 'woodblock', group: 'looksSea', text: woodblock },
+  { id: 'aurora', group: 'looksSky', text: aurora },
+  { id: 'galaxy', group: 'looksSky', text: galaxy },
+  { id: 'retro', group: 'looksSky', text: retro },
 ].map(({ text, ...example }) => ({ ...example, mod: modFromText(text).mod }));
 
-// The CSS and the scripts of the looks, by the look's name
+// The CSS, the scripts and the shaders of the looks, by the look's name
 const ofLooks = file => MOD_EXAMPLES.filter(({ mod }) => mod[file].trim()).map(({ mod }) => [mod.name, mod[file]]);
 
 export const FILE_EXAMPLES = {
+  wgsl: ofLooks('wgsl'),
+  glsl: ofLooks('glsl'),
   widgets: [
     ['Bridge', BRIDGE_WIDGETS],
     ['Heading strip', json({ heading: { use: 'compass-flat', at: 'top', size: 420, move: [0, 80] } })],

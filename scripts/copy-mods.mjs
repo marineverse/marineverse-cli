@@ -4,8 +4,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // Mods of the Globe 3D view are the website's: src/mods/ is a copy of its code for them. After a change there: node scripts/copy-mods.mjs
 export const website = new URL('../../marineverse-frontend/src/globe3d/mods/', import.meta.url);
 export const copies = new URL('../src/mods/', import.meta.url);
-// What the CLI uses: the format, its checks, the guide and the examples
-const entries = ['modFormat.mjs', 'modImages.mjs', 'modCheck.mjs', 'modGuide.mjs', 'modExamples.mjs'];
+// What the CLI uses: the format, its checks, the guide, the examples, and changing one thing by its name
+const entries = ['modFormat.mjs', 'modImages.mjs', 'modCheck.mjs', 'modGuide.mjs', 'modExamples.mjs', 'modLooks.mjs'];
 const IMPORT = /^(?:import\s+|(?:import|export)\s[^'"=]*?from\s+)['"](\.[^'"]+)['"]/gm;
 
 // These files of a folder and all that they import, as paths in it

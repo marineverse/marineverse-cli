@@ -2,6 +2,8 @@
 import { compileModCss, selectorsWithoutUse } from './modCss.mjs';
 import { HELD_KEYS, readCommand, readKeys } from './modFormat.mjs';
 import { hostsOf, readImages } from './modImages.mjs';
+import { readPicture } from './modPicture.mjs';
+import { checkShader } from './modShader.mjs';
 import { readWidgets } from './modWidgets.mjs';
 
 // Looks a mod over before it is used: what of it is left out, and what someone should know who got it from another person. In English, as the console's texts
@@ -50,6 +52,9 @@ export function themeWarnings({ keys, layout, css, script }) {
   return [...new Set(names)].filter(name => !layout.themes?.[name] && !`${css}${script}`.includes(name)).map(name => `keys.json: nothing changes with "theme ${name}". Say what it does in "themes" of layout.json, or in style.css with [data-theme="${name}"].`);
 }
 
+// What can be said of the shaders before a graphics card has seen them
+export const shaderProblems = ({ glsl, wgsl }) => [...checkShader(glsl, 'glsl').problems, ...checkShader(wgsl, 'wgsl').problems];
+
 // allowed: sites the person lets images come from
 export function checkMod(mod, allowed = []) {
   const { skipped, selectors } = compileModCss(mod.css);
@@ -58,7 +63,7 @@ export function checkMod(mod, allowed = []) {
   return [
     ...skipped.map(({ rule, reason }) => `style.css: left out "${rule}", ${reason === 'loads' ? 'because it loads from the web by itself. Put images in images.json.' : 'which is not allowed in a mod.'}`),
     ...selectorsWithoutUse(selectors).map(selector => `style.css: "${selector.slice(0, 80)}" finds nothing in the view as it is now.`),
-    ...readKeys(mod.keys).problems, ...themeWarnings(mod), ...problems, ...readWidgets(mod.widgets).problems, ...scriptWarnings(mod.script),
+    ...readKeys(mod.keys).problems, ...themeWarnings(mod), ...problems, ...readWidgets(mod.widgets).problems, ...scriptWarnings(mod.script), ...readPicture(mod.picture).problems, ...shaderProblems(mod),
     ...waiting.map(host => `images.json: images from ${host} load once the person allows that site, under Images in the mod editor.`),
   ];
 }

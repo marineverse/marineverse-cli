@@ -18,7 +18,7 @@ export function modsHuman(data: any): string | undefined {
   if (typeof data.text === 'string') return data.text.replace(/\n$/, '');
   if (data.mod_examples) return data.mod_examples.map(safe).join('\n');
   if (data.mod_file) return `The mod ${named(data.mod_file.name)} is in ${safe(data.mod_file.file)}.`;
-  if (data.mod_saved) return `Saved the mod ${named(data.mod_saved.name)} on your account. Open website tabs change by themselves, within seconds or when you come back to the tab, unless they have changes that are not saved.`;
+  if (data.mod_saved) return `${data.done ? `${safe(data.done)} ` : ''}Saved the mod ${named(data.mod_saved.name)} on your account. Open website tabs change by themselves, within seconds or when you come back to the tab, unless they have changes that are not saved.`;
   if (data.mod_check) return modCheckText(data.mod_check);
   if (data.mod_deleted) return 'Deleted the mod from your account. Open website tabs go back to the normal view.';
   return undefined;
