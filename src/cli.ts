@@ -5,12 +5,13 @@ import { CliError, errno, usage } from './errors.js';
 import { human, safe, columnNames, validateColumns, type TableKind } from './output.js';
 import { VERSION } from './version.js';
 import { checkVersion, versionMessage, upgrade, type VersionInfo, type UpgradeResult } from './updates.js';
-import { openBrowser, chooseLoginMethod, confirmDeviceLogin, type LoginMethod } from './auth.js';
+import { openBrowser, chooseLoginMethod, confirm, confirmDeviceLogin, type LoginMethod } from './auth.js';
 import { bundledSkill, manageSkill, type SkillAction } from './skills.js';
 import { feedbackFilters, feedbackSorts, roadmapFilters } from './feedback.js';
 import { marineverseLinks } from './links.js';
 import { registerRacingCommands } from './racing-commands.js';
 import { registerMapEditorCommands } from './map-editor-commands.js';
+import { registerGlobeModCommands } from './globe-mods-commands.js';
 import { findByName, isGiven, matchLines, mayBeKey, nameable, type Nameable } from './names.js';
 import { expandShort, searchCommands, SHORT_FORMS_HELP, unknownCommand, type KnownCommand } from './find-command.js';
 import { nextCommands } from './next.js';
@@ -25,6 +26,7 @@ export interface Services {
   isInteractive?: () => boolean;
   chooseLoginMethod?: () => Promise<LoginMethod | undefined>;
   confirmDeviceLogin?: () => Promise<boolean>;
+  confirm?: (question: string) => Promise<boolean>;
   // Whether someone reads stdout on a screen: only then it says what makes sense next
   onScreen?: () => boolean;
 }
@@ -91,6 +93,7 @@ function registerFeatureCommands(program: Command, services: Services): void {
     services.stdout(options.json ? `${JSON.stringify({ schema_version: 1, data, meta: { environment: environment.name } })}\n` : `${human(data, columns)}\n`);
     suggest(command, data);
   };
+  const isInteractive = (command: Command) => !command.optsWithGlobals().json && (services.isInteractive || (() => !!process.stdin.isTTY && !!process.stderr.isTTY))();
   // Positional arguments are captured by each handler; execution remains shared.
   const invoke = async (command: Command, action: (client: MarineVerseClient) => Promise<unknown>) => execute(action)(command.opts(), command);
   const suggest = (command: Command, data: unknown) => {
@@ -191,7 +194,7 @@ function registerFeatureCommands(program: Command, services: Services): void {
       const browser = opts.browser !== false;
       if (browserFlag && opts.deviceAuth) usage('Choose either --browser or --device-auth.');
       // Scripts and --json never wait on the chooser; they keep the existing browser login.
-      const interactive = !command.optsWithGlobals().json && (services.isInteractive || (() => !!process.stdin.isTTY && !!process.stderr.isTTY))();
+      const interactive = isInteractive(command);
       const method = opts.deviceAuth ? 'device' : browserFlag || !interactive ? 'browser' : await (services.chooseLoginMethod || chooseLoginMethod)();
       if (!method) throw new CliError('AUTH_CANCELLED', 'Login cancelled.', 3);
       const deviceLogin = (client: MarineVerseClient) => client.auth.deviceLogin({ browser, storage: opts.storage,
@@ -467,6 +470,7 @@ function registerFeatureCommands(program: Command, services: Services): void {
       .action((uuid, _opts, command) => invoke(command, client => client.followBoat(uuid, remove)));
   }
   registerMapEditorCommands(globe, { invoke, browserCommand, stdout: services.stdout, stderr: services.stderr });
+  registerGlobeModCommands(globe, { invoke, isInteractive, confirm: services.confirm || confirm, stderr: services.stderr, onScreen: () => onScreen(services) });
   for (const group of [program, config, auth, discord, profile, progress, stats, skills, globe, races, boats, kb, ai, content, terms, sailingClub, clubs, feedback, feedbackBoards, feedbackPosts, feedbackComments]) {
     group.action(() => { group.outputHelp(); });
     group.helpCommand(true);

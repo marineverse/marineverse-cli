@@ -80,12 +80,17 @@ export async function chooseLoginMethod(): Promise<LoginMethod | undefined> {
   return ({ '': 'browser', 1: 'browser', 2: 'device' } as Record<string, LoginMethod>)[await ask('Choose 1 or 2 [1]: ') ?? 'cancel'];
 }
 
-// Asked only after the browser login listener has closed; the default is no.
-export async function confirmDeviceLogin(): Promise<boolean> {
-  return /^y(es)?$/i.test(await ask('Browser login did not reach this computer. Try device code login instead? [y/N]: ') ?? '');
+// The default is no.
+export async function confirm(question: string): Promise<boolean> {
+  return /^y(es)?$/i.test(await ask(`${question} [y/N]: `) ?? '');
 }
 
-const LOGIN_SCOPE = 'public globe_read globe_write sailing_cv kb_read ai_ask feedback_read feedback_write clubs_read clubs_write globe_map_write';
+// Asked only after the browser login listener has closed.
+export async function confirmDeviceLogin(): Promise<boolean> {
+  return confirm('Browser login did not reach this computer. Try device code login instead?');
+}
+
+const LOGIN_SCOPE = 'public globe_read globe_write sailing_cv kb_read ai_ask feedback_read feedback_write clubs_read clubs_write globe_map_write globe_mods_read globe_mods_write';
 const DEVICE_CODE_GRANT = 'urn:ietf:params:oauth:grant-type:device_code';
 
 // RFC 8628 section 3.2. Only the verification URL and short user code are ever shown.
@@ -241,13 +246,19 @@ export class Auth {
       access_token_expired: credential.expiresAt <= Date.now() };
   }
 
+  // Before someone is asked anything: a login that may do all of it
+  async requireScopes(scopes: string[]) {
+    if (!await this.credentials.read()) authRequired();
+    for (const scope of scopes) await this.requireScope(scope);
+  }
+
   private async requireScope(scope?: string) {
     if (scope && !(await this.credentials.read())?.scopes.includes(scope)) {
       throw new CliError('AUTH_REQUIRED', 'Your login needs updated permissions. Run marineverse login again.', 3);
     }
   }
 
-  async write(method: 'POST' | 'PATCH' | 'DELETE', path: string, body: unknown, scope: string) {
+  async write(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body: unknown, scope: string) {
     const token = await this.accessToken();
     await this.requireScope(scope);
     return request(`${this.environment.apiUrl}${path}`, { method,

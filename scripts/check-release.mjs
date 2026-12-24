@@ -56,7 +56,7 @@ const npm = process.env.npm_execpath;
 assert.ok(npm, 'Run through npm run check:release.');
 const [pack] = JSON.parse(execFileSync(process.execPath, [npm, 'pack', '--dry-run', '--ignore-scripts', '--json'], { encoding: 'utf8' }));
 for (const { path } of pack.files) {
-  if (!legalFiles.includes(path) && !/^(package\.json|README\.md|skills\/marineverse-cli\/(SKILL\.md|references\/[a-z-]+\.md)|bin\/marineverse\.js|dist\/[a-z-]+\.(js|d\.ts))$/.test(path)) failures.push(`Unexpected package file: ${path}`);
+  if (!legalFiles.includes(path) && !/^(package\.json|README\.md|skills\/marineverse-cli\/(SKILL\.md|references\/[a-z-]+\.md)|bin\/marineverse\.js|dist\/[a-z-]+\.(js|d\.ts)|dist\/mods\/([A-Za-z-]+\/)?[A-Za-z-]+\.(mjs|d\.mts))$/.test(path)) failures.push(`Unexpected package file: ${path}`);
   if (forbiddenContent.some(pattern => pattern.test(readFileSync(path, 'utf8')))) failures.push(`Potential private data in package: ${path}`);
 }
 assert.ok(pack.files.some(file => file.path === 'dist/cli.js'), 'Build output is missing.');

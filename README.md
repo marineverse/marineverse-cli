@@ -499,6 +499,26 @@ A destination is any point in signed decimal degrees; it stays until you clear i
 
 `marineverse login` is also available as a shortcut for `marineverse auth login`, with the same options.
 
+## Mods of the 3D view
+
+A mod is your own look of the Globe boat's 3D view: layout, CSS, shortcuts, a script, images and instruments, as one text to edit, share or hand to an agent.
+
+```sh
+marineverse globe mods guide                       # how to write one; guide style prints one part
+marineverse globe mods examples                    # list them
+marineverse globe mods examples Gaming > my-mod.txt
+marineverse globe mods check my-mod.txt            # saves nothing, no login needed
+marineverse login
+marineverse globe mods import my-mod.txt           # check, ask, then save on your account
+marineverse globe mods export my-mod.txt           # a new file; without one it prints the text
+marineverse globe mods export | my-script | marineverse globe mods import --yes
+marineverse globe mods delete
+```
+
+`import` and `check` read a file, or a pipe when there is no file or it is `-`. They say what is left out and what to know about a mod from someone else, such as a script that wants to sail your boat. A text that starts with `MarineVerse mod 1: Name` replaces your whole mod; without that line it changes only the files it has. You allow images from the web and a script that sails on the website, in each browser; that is never part of a mod. Open website tabs change by themselves after an import, unless they have changes that are not saved. Pipes, scripts and `--json` need `--yes` for `import` and `delete`.
+
+Operators: login asks for `globe_mods_read` and `globe_mods_write`. Before publishing, follow the order under Globe map editor for these scopes too; until the CLI application has them, every new login with this version is refused. Existing users run `marineverse login` again to use their mod.
+
 ## Globe map editor
 
 Correct seamarks, ports, water and land on the Globe map, in the areas you are allowed to edit. To become an editor, ask in the #globe-beta channel on [Discord](https://discord.gg/marineverse).
@@ -574,6 +594,8 @@ npm run check
 npm run check:release
 npm run test:package
 ```
+
+`src/mods/` is a copy of the website's code for mods. After a change in `marineverse-frontend/src/globe3d/mods/`, next to this checkout, run `node scripts/copy-mods.mjs`; a test fails until then.
 
 Tests use synthetic accounts/tokens and loopback fixture servers. They do not need production credentials or contact MarineVerse production. Internal plans, manual test fixtures, screenshots, and logs belong under ignored `docs/ai_plans/` and must not be committed. The npm package uses an explicit file allowlist. Release checks inspect Git candidates and the package manifest, but do not replace manual review or a dedicated secret scanner before publication.
 

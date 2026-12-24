@@ -1188,7 +1188,7 @@ test('browser login uses frontend consent with S256 then exchanges code and stor
   assert.equal(authorized.origin, environment.webUrl);
   assert.equal(authorized.pathname, '/oauth/authorize');
   assert.equal(authorized.searchParams.get('code_challenge_method'), 'S256');
-  assert.equal(authorized.searchParams.get('scope'), 'public globe_read globe_write sailing_cv kb_read ai_ask feedback_read feedback_write clubs_read clubs_write globe_map_write');
+  assert.equal(authorized.searchParams.get('scope'), 'public globe_read globe_write sailing_cv kb_read ai_ask feedback_read feedback_write clubs_read clubs_write globe_map_write globe_mods_read globe_mods_write');
   const exchange = new URLSearchParams(requests.find(r => r.path === '/oauth/token').body);
   assert.equal(exchange.get('code'), 'one-use-code');
   assert.equal(createHash('sha256').update(exchange.get('code_verifier')).digest('base64url'), authorized.searchParams.get('code_challenge'));
@@ -1216,7 +1216,7 @@ test('device login polls without a local listener, slows down when asked, and st
   assert.deepEqual(waits, [5000, 5000, 10000, 10000]);
   const start = new URLSearchParams(requests.find(r => r.path === '/oauth/device_authorization').body);
   assert.equal(start.get('client_id'), 'test-client');
-  assert.equal(start.get('scope'), 'public globe_read globe_write sailing_cv kb_read ai_ask feedback_read feedback_write clubs_read clubs_write globe_map_write');
+  assert.equal(start.get('scope'), 'public globe_read globe_write sailing_cv kb_read ai_ask feedback_read feedback_write clubs_read clubs_write globe_map_write globe_mods_read globe_mods_write');
   const polls = requests.filter(r => r.path === '/oauth/token').map(r => new URLSearchParams(r.body));
   assert.equal(polls.length, 4);
   assert.ok(polls.every(p => p.get('grant_type') === 'urn:ietf:params:oauth:grant-type:device_code' && p.get('device_code') === deviceCode && p.get('client_id') === 'test-client'));

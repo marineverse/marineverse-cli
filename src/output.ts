@@ -2,6 +2,7 @@ import { usage } from './errors.js';
 import { exportHuman } from './fleet-hosted-export.js';
 import { racingHuman, racingColumnNames } from './racing-output.js';
 import { mapEditorHuman } from './map-editor-output.js';
+import { modsHuman } from './globe-mods-output.js';
 import { idLast, safe, table } from './format.js';
 import { shortFormOf, type KnownCommand } from './find-command.js';
 export { safe } from './format.js';
@@ -97,6 +98,8 @@ export function human(data: any, columns?: string[]): string {
   if (exported !== undefined) return exported;
   const map = mapEditorHuman(data);
   if (map !== undefined) return map;
+  const mods = modsHuman(data);
+  if (mods !== undefined) return mods;
   if (data.rooms || data.room) {
     const rooms = data.rooms ?? [data.room];
     if (!rooms.length) return 'No matching fleet-hosted races.';
