@@ -14,11 +14,12 @@ Example, yellow numbers: [data-bar] strong { color: yellow; }. One reading: [dat
 The 3D picture, for a look: [data-picture] { filter: saturate(1.3) sepia(0.2); } It colours only the 3D picture, not what your script draws.
 Colours of everything: :root { --globe-ui-surface: #102030e0; --globe-ui-surface-strong: #102030; --globe-ui-fg: #fff; --globe-ui-muted: #9ab; --globe-ui-border: #fff3; --hud-accent: #4fa8e8; --hud-radius: 12px; }
 Phone and desktop: @media (max-width: 700px) { ... }. The width is that of the 3D view. Or by the layout in use: [data-screen="phone"] [data-part="helm"] { ... }.
-Day and night, as the person chose or by the sun: :root[data-palette="night"] { --globe-ui-fg: #ff5a4a; } and [data-palette="night"] [data-part="helm"] { ... }; also "day", "dusk", "bright".
+Day and night, as the person chose or by the sun: :root[data-palette="night"] { --globe-ui-fg: #ff5a4a; } and [data-palette="night"] [data-part="helm"] { ... }; also "day", "dusk", "bright" (for sunlight on the screen). Name none and the page dims your mod at night by itself. A filter of your own on a part keeps the person's dimmer with filter: brightness(calc(0.7 * var(--globe-ui-dim, 1))).
 What goes on around the boat, for looks that change with it. In words, on the view: ${Object.entries(LIVE_STATES).map(([name, states]) => `[data-live-${name}="${states.join('|')}"]`).join(' ')}: [data-live-sea="rough"] [data-part="helm"] { ... }, :root[data-live-weather="rain"] { ... }, [data-live-daylight="dusk"] [data-picture] { filter: ... }.
 The nearest port by its name: [data-live-port="port-of-sydney"]. Your themes: [data-theme="racing"] [data-part="helm"] { ... }, :root[data-theme="racing"] { ... }.
 As numbers without unit, for calc(): ${LIVE_VALUES.map(name => `--live-${name}`).join(' ')}. Knots, metres, degrees, percent, nautical miles; land and port are how far off they are; hour is the ship's clock at the boat and my-hour the person's own, 0 to 24; sun is its height in degrees, below 0 at night. Give a value for when it isn't known: opacity: calc(var(--live-wind, 0) / 40); rotate: calc(var(--live-wind-angle, 0) * 1deg).
 Some sizes and places are set in the page itself, so they need !important.
+With a var() in it, write border as border-width, border-style and border-color: browsers lose "border: 3px solid var(--x)" when the same rule changes one side of it.
 How the parts are built, to style them without guessing:
   boat-card, clock: [data-part] with buttons, <strong> the boat's name. camera: [data-part] > button > svg, span, kbd. photo, fullscreen: a button itself.
   motor, anchor, sails: a button itself: svg, span > strong (name) + span (state), svg; opened it has [aria-expanded="true"]. Their opened panels, [data-part="panel"], follow the :root colours.
@@ -59,7 +60,7 @@ mv.parts  where the controls are now, and "boat", about where the boat is in the
 mv.on('view', ({ width, height }) => { ... })  the view's size. mv.on('lap', () => { ... })  a shortcut "script lap"
 mv.images.wood is "wood" of images.json, for ctx.drawImage, once mv.on('images', () => { ... }) has come.
 mv.on('live', live => { ... })  what the CSS has as --live-... and data-live-...: live.wind, live.hour, live['wind-angle'], live.seaState, live.weatherState, live.daylightState, live.boatState, live.regionState, live.climateState, live.placeState
-mv.palette  'day', 'dusk', 'night' or 'bright': the colours of the view now, as the person chose or by the sun.
+mv.palette  'day', 'dusk', 'night' or 'bright': the colours of the view now, as the person chose or by the sun; mv.on('palette', palette => { ... }). mv.brightness is what they chose, 'auto' or one of these, and mv.dim their dimmer, 0.4 to 1. What you draw is dimmed by it already. A mod that names no palette, here or in style.css, is dimmed by the page at dusk and at night; one that does has to be dark at night itself.
 mv.boat, mv.weather, mv.nearby, mv.race, mv.races, mv.stats, mv.ports, mv.passages, mv.seas, mv.forecast, mv.viewer, mv.view hold the latest. Times are ISO texts in UTC.
 mv.tile('vmg', { label: 'VMG', value: '4.2', unit: 'kt', color: '#7fe0a0' })  a readout at the end of the bar (up to 8); it needs nothing in layout.json. mv.removeTile('vmg')
 mv.button('tack', { label: 'TACK', near: 'bottom-left', command: 'tack' })  a real button to press or touch (up to 4), placed by the page where there is room; command as in keys.json, or none: then mv.on('tack', () => { ... }) is told. One that sails the boat shows its command. mv.removeButton('tack')

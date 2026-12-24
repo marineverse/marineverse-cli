@@ -8,12 +8,12 @@ const SEA = [[0.1, 'calm'], [0.5, 'smooth'], [1.25, 'slight'], [2.5, 'moderate']
 const WEATHER = [[2, 'clear'], [4, 'cloudy'], [45, 'cloudy'], [49, 'fog'], [68, 'rain'], [78, 'snow'], [83, 'rain'], [87, 'snow'], [Infinity, 'thunder']]; // WMO codes
 const SUN = [[-6, 'night'], [6, 'dusk'], [Infinity, 'day']];
 // Where in the world: roughly, for a look. The first box the boat is in: [name, south, north, west, east]
-const REGIONS = [['japan', 30, 46, 129.5, 149], ['japan', 24, 30, 123.5, 132], ['caribbean', 9, 24, -88, -59], ['mediterranean', 30, 41.5, -5.6, 36.5], ['mediterranean', 41.5, 44.5, 2.5, 20], ['mediterranean', 44.5, 46, 11.5, 16],
+const REGIONS = [['japan', 30, 38, 129.5, 142], ['japan', 38, 46, 138.5, 149], ['japan', 24, 30, 123.5, 132], ['caribbean', 9, 24, -88, -59], ['caribbean', 24, 27.5, -79.5, -70], ['mediterranean', 30, 41.5, -5.6, 36.5], ['mediterranean', 41.5, 44.5, 2.5, 20], ['mediterranean', 44.5, 46, 11.5, 16],
   ['europe', 34, 72, -26, 45], ['middle-east', 12, 31, 32, 62], ['southeast-asia', -10, 18, 92, 128], ['east-asia', 18, 54, 105, 145], ['south-asia', -2, 28, 62, 92], ['australia', -45, -10, 112, 156], ['new-zealand', -48, -33, 165, 180],
   ['pacific-islands', -28, 25, 145, 180], ['pacific-islands', -28, 24, -180, -130], ['central-america', 7, 23, -110, -77], ['north-america', 23, 72, -170, -52], ['south-america', -23, 13, -93, -33], ['south-america', -57, -23, -82, -45],
   ['africa', 4, 38, -19, 52], ['africa', -36, 4, 7, 52]];
 const inBox = (lat, lng) => ([, south, north, west, east]) => lat >= south && lat <= north && lng >= west && lng <= east;
-const oceanOf = (lat, lng) => (lat > 66 ? 'arctic' : lat < -57 ? 'antarctic' : lng > -70 && lng < 20 ? 'atlantic' : lng >= 20 && lng < 147 && lat < 30 ? 'indian-ocean' : 'pacific');
+const oceanOf = (lat, lng) => (lat > 66 ? 'arctic' : lat < -60 ? 'antarctic' : lng > -70 && lng < 20 ? 'atlantic' : lng >= 20 && lng < 147 && lat < 30 ? 'indian-ocean' : 'pacific');
 export const regionOf = (lat, lng) => REGIONS.find(inBox(lat, lng))?.[0] ?? oceanOf(lat, lng);
 const CLIMATE = [[23.5, 'tropical'], [35, 'subtropical'], [60, 'temperate'], [Infinity, 'polar']]; // degrees from the equator
 const COAST_NM = 12;

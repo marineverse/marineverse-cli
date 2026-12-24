@@ -7,7 +7,8 @@ import { MOD_PARTS, MOD_READINGS, PHONE_MAX_HEIGHT, PHONE_MAX_WIDTH } from './mo
 // (--globe-ui-*, --hud-*) of the view
 
 const VIEW = '[data-mod]';
-const PART = `${VIEW} [data-part]`;
+// Not a script's button that sails the boat (ModButtons): nobody can hide it or stretch it over the view
+const PART = `${VIEW} [data-part]:not([data-sails])`;
 const IN_PART = `:where(${PART}, ${PART} *)`;
 // Loads from elsewhere, which could tell another site who is looking. A backslash can spell url( in a custom property, so it goes too
 const LOADS = /url\(|image-set\(|image\(|src\(|\\/i;
@@ -15,7 +16,7 @@ const WIDTHS = /^(?:(?:only )?(?:screen|all) and )?((?:\([^()]*\bwidth\b[^()]*\)
 
 // The Mod button and the credits are at 1000 and more (Mods.module.scss)
 const MAX_Z = 500;
-const lower = text => text.replace(/z-index:\s*([^;}]*)/g, (all, value) => (/^-?\d+\s*(!important)?$/.test(value.trim()) ? `z-index: ${Math.min(MAX_Z, parseInt(value, 10))}${value.includes('!') ? ' !important' : ''}` : 'z-index: auto'));
+const layer = value => (/^-?\d+$/.test(value.trim()) ? String(Math.min(MAX_Z, parseInt(value, 10))) : 'auto');
 // The picture's colours: these functions with plain numbers
 const STATE = '\\[data-(?:palette|screen|theme|live-[a-z]+)[~|^$*]?="[^"\\[\\]\\\\]{1,40}"\\]';
 const PICTURE = new RegExp(`^(?:(?:${STATE})+ )?\\[data-picture\\]$`);
@@ -65,13 +66,19 @@ export function scopeRules(rules) {
   // Animations have names for the whole page: a mod's get their own
   const moves = [];
   (function find(list) { for (const rule of list) { if (kindOf(rule) === 'CSSKeyframesRule') moves.push(rule.name); else if (isGroup(rule)) find(rule.cssRules); } })(rules);
-  const named = text => moves.reduce((all, name) => all.replace(/animation(-name)?:[^;}]*/g, part => part.split(new RegExp(`(?<![\\w-])${name.replace(/[^\w-]/g, '\\$&')}(?![\\w-])`)).join(`mod-${name}`)), text);
+  // Changed by property, never in the text: a text can hold anything, also in quotes
+  const change = (style, name, to) => { const value = style.getPropertyValue(name); if (value) style.setProperty(name, to(value), style.getPropertyPriority(name)); };
+  const cleaned = (style) => {
+    change(style, 'z-index', layer);
+    change(style, 'animation-name', names => names.split(',').map(name => (moves.includes(name.trim()) ? `mod-${name.trim()}` : name.trim())).join(', '));
+    return style.cssText;
+  };
   function isGroup(rule) { return ['CSSMediaRule', 'CSSContainerRule', 'CSSSupportsRule'].includes(kindOf(rule)); }
   // A rule with the rules nested in it, which could look elsewhere: each gets the condition
-  const styled = rule => `${limit(rule.selectorText)} { ${named(lower(rule.style.cssText))} ${[...(rule.cssRules || [])].map(nested).join(' ')} }`;
+  const styled = rule => `${limit(rule.selectorText)} { ${cleaned(rule.style)} ${[...(rule.cssRules || [])].map(nested).join(' ')} }`;
   const nested = (rule) => {
     if (kindOf(rule) === 'CSSStyleRule') return styled(rule);
-    if (kindOf(rule) === 'CSSNestedDeclarations') return named(lower(rule.style.cssText));
+    if (kindOf(rule) === 'CSSNestedDeclarations') return cleaned(rule.style);
     const start = isGroup(rule) && startOf(rule);
     return start ? `${start} { ${[...rule.cssRules].map(nested).join(' ')} }` : '';
   };
@@ -91,11 +98,11 @@ export function scopeRules(rules) {
       else if (LOADS.test(rule.cssText)) skipped.push({ rule: label(rule), reason: 'loads' });
       else {
         count += 1;
-        if (kindOf(rule) === 'CSSKeyframesRule') free += /^[\w-]+$/.test(rule.name) ? `@keyframes mod-${rule.name} { ${[...rule.cssRules].map(frame => `${frame.keyText} { ${lower(frame.style.cssText)} }`).join(' ')} }\n` : '';
+        if (kindOf(rule) === 'CSSKeyframesRule') free += /^[\w-]+$/.test(rule.name) ? `@keyframes mod-${rule.name} { ${[...rule.cssRules].map(frame => `${frame.keyText} { ${cleaned(frame.style)} }`).join(' ')} }\n` : '';
         // Also :root[data-palette="night"]: the view has these attributes, not the page
-        else if (ROOT.test(rule.selectorText)) {
+        else if (cut(rule.selectorText, ',').every(one => ROOT.test(one.trim()))) {
           const colours = [...rule.style].filter(name => COLOUR.test(name)).map(name => `${name}: ${rule.style.getPropertyValue(name)};`).join(' ');
-          view += `${VIEW}${VIEW}${VIEW}${rule.selectorText.slice(5)} { ${colours} }\n`; // over the palettes' own rules
+          view += `${cut(rule.selectorText, ',').map(one => `${VIEW}${VIEW}${VIEW}${one.trim().slice(5)}`).join(', ')} { ${colours} }\n`; // over the palettes' own rules
         } else {
           if (rule.selectorText.includes('data-picture')) {
             const filter = rule.style.getPropertyValue('filter');
@@ -129,8 +136,15 @@ export function selectorsWithoutUse(selectors) {
 function isLimited(css) {
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(css);
-  const ok = rule => cut(rule.selectorText, ',').every(one => one.replace(/::[\w-]+(\([^)]*\))?$/, '').trim().endsWith(IN_PART_READ) || OURS.test(one.trim()));
-  const all = rules => [...rules].every(rule => (kindOf(rule) === 'CSSStyleRule' ? ok(rule) && all(rule.cssRules || []) : kindOf(rule) === 'CSSKeyframesRule' ? rule.name.startsWith('mod-') : kindOf(rule) === 'CSSNestedDeclarations' || all(rule.cssRules || [])));
+  // Of our own selectors, for the view, only colours, and for the picture only its filter
+  const ours = ({ style, cssRules }, selector) => OURS.test(selector) && !cssRules?.length && [...style].every(name => (selector.endsWith('[data-picture]') ? name === 'filter' : COLOUR.test(name)));
+  const ok = rule => cut(rule.selectorText, ',').every(one => one.replace(/::[\w-]+(\([^)]*\))?$/, '').trim().endsWith(IN_PART_READ) || ours(rule, one.trim()));
+  // A kind of rule that isn't here is none of ours
+  const LIMITED = {
+    CSSStyleRule: rule => ok(rule) && all(rule.cssRules || []), CSSNestedDeclarations: () => true, CSSKeyframesRule: rule => rule.name.startsWith('mod-'),
+    CSSMediaRule: rule => all(rule.cssRules), CSSSupportsRule: rule => all(rule.cssRules), CSSContainerRule: rule => all(rule.cssRules),
+  };
+  const all = rules => [...rules].every(rule => LIMITED[kindOf(rule)]?.(rule) ?? false);
   return all(sheet.cssRules);
 }
 // As the browser writes our condition

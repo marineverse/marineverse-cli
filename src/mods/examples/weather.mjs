@@ -22,8 +22,36 @@ export default `MarineVerse mod 1: Living weather
 :root[data-live-weather="rain"] { --globe-ui-surface: #223444e6; --globe-ui-surface-strong: #223444; --hud-accent: #8fb8ff; }
 :root[data-live-weather="fog"] { --globe-ui-surface: #6d7a83d9; --globe-ui-surface-strong: #5c6870; --globe-ui-muted: #eef3f6; }
 :root[data-live-weather="thunder"] { --globe-ui-surface: #2b2340eb; --globe-ui-surface-strong: #2b2340; --hud-accent: #ffe066; }
-:root[data-live-daylight="dusk"] { --globe-ui-surface: #4a2a3ce0; --globe-ui-surface-strong: #4a2a3c; --globe-ui-muted: #f0c9b4; --hud-accent: #ffb27a; }
-:root[data-live-daylight="night"] { --globe-ui-surface: #0a0f1ae6; --globe-ui-surface-strong: #0a0f1a; --globe-ui-fg: #ff8a70; --globe-ui-muted: #b0604f; --hud-accent: #ff8a70; }
+/* The brightness the person chose, or the sun, comes last: it wins over the weather */
+:root[data-palette="dusk"] {
+  --globe-ui-surface: #3a2230e6;
+  --globe-ui-surface-strong: #3a2230;
+  --globe-ui-fg: #f0d8cc;
+  --globe-ui-muted: #c9a190;
+  --globe-ui-border: #ffffff26;
+  --hud-accent: #d98f5e;
+  --hud-accent-fg: #2a1620;
+}
+:root[data-palette="night"] {
+  --globe-ui-surface: #070a12eb;
+  --globe-ui-surface-strong: #070a12;
+  --globe-ui-fg: #c9604a;
+  --globe-ui-muted: #94483a;
+  --globe-ui-border: #c9604a40;
+  --hud-accent: #b04a38;
+  --hud-accent-fg: #070a12;
+  --hud-port: #a8403a;
+  --hud-stbd: #4a7a5a;
+}
+:root[data-palette="bright"] {
+  --globe-ui-surface: #062030;
+  --globe-ui-surface-strong: #062030;
+  --globe-ui-fg: #ffffff;
+  --globe-ui-muted: #e2f3fc;
+  --globe-ui-border: #ffffff;
+  --hud-accent: #8fdcff;
+  --hud-accent-fg: #062030;
+}
 
 /* A line under the bar grows with the wind, and turns red in a gale */
 [data-bar] {
@@ -33,6 +61,8 @@ export default `MarineVerse mod 1: Living weather
   background-image: linear-gradient(90deg, #ff9d5c, #ff4d4d) !important;
 }
 [data-live-wind="strong"] [data-reading="tws"] strong, [data-live-wind="gale"] [data-reading="tws"] strong { color: #ffb08a; }
+[data-palette="night"] [data-bar] { background-image: linear-gradient(90deg, var(--hud-accent), var(--hud-accent)) !important; }
+[data-palette="night"] [data-part] [data-reading="tws"] strong { color: var(--globe-ui-fg); }
 
 /* In a rough sea the panels rock a little */
 [data-live-sea="rough"] [data-part="helm"], [data-live-sea="high"] [data-part="helm"], [data-live-sea="rough"] [data-part="boat-card"], [data-live-sea="high"] [data-part="boat-card"] {
@@ -49,6 +79,10 @@ export default `MarineVerse mod 1: Living weather
 /* The picture: warmer in the evening, softer in fog */
 [data-live-daylight="dusk"] [data-picture] { filter: saturate(1.25) sepia(0.12); }
 [data-live-weather="fog"] [data-picture] { filter: saturate(0.7) brightness(1.05); }
+[data-palette="night"] [data-picture] { filter: none; }
+/* The map is light until the night */
+[data-palette="dusk"] [data-part="minimap"] { filter: brightness(calc(0.75 * var(--globe-ui-dim, 1))); }
+[data-palette="night"] [data-part="minimap"] { filter: brightness(calc(0.8 * var(--globe-ui-dim, 1))); }
 
 === keys.json
 {

@@ -41,6 +41,27 @@ export default `MarineVerse mod 1: Clean view
   --hud-radius: 22px;
   --hud-shadow: none;
 }
+/* The person's brightness: softer at dusk, dark at night, strong in sunlight */
+:root[data-palette='dusk'] {
+  --globe-ui-fg: #d3dade;
+  --globe-ui-muted: #d3dadebf;
+  --hud-accent: #c3ccd2;
+}
+:root[data-palette='night'] {
+  --globe-ui-surface: #060405bf;
+  --globe-ui-surface-strong: #080506;
+  --globe-ui-fg: #bf5a43;
+  --globe-ui-muted: #a34e3b;
+  --globe-ui-border: #bf5a4333;
+  --hud-accent: #a34e3b;
+  --hud-accent-fg: #080506;
+}
+:root[data-palette='bright'] {
+  --globe-ui-surface: #000000e6;
+  --globe-ui-surface-strong: #000000;
+  --globe-ui-muted: #ffffff;
+  --globe-ui-border: #ffffffb3;
+}
 /* All a little faded until you point at it or open it */
 [data-part] {
   opacity: 0.8;
@@ -73,7 +94,10 @@ export default `MarineVerse mod 1: Clean view
   opacity: 0.6;
 }
 [data-part='instruments'] > [data-open] {
-  background: #0a141ce0;
+  background: var(--globe-ui-surface-strong);
+}
+[data-palette='bright'] [data-part] {
+  opacity: 1;
 }
 
 === keys.json

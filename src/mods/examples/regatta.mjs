@@ -28,12 +28,31 @@ export default `MarineVerse mod 1: Regatta TV
   --hud-stbd: #54e69a;
   --hud-radius: 3px;
   --hud-shadow: 0 6px 18px #0006;
+  --mod-loud: #d6ff3d;
+  --mod-open: #243082;
+  --mod-stick: #0a124099;
+  --mod-rim: #ffffff59;
   --globe-ui-font: "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", sans-serif;
+}
+/* Dusk, night and strong sun: the same colours for the drawing are in COLORS of script.js */
+:root[data-palette="dusk"] {
+  --globe-ui-surface: #080d2cf5; --globe-ui-surface-strong: #080d2c; --globe-ui-border: #080d2c; --globe-ui-raised: #1a2360;
+  --globe-ui-fg: #dfe4f5; --globe-ui-muted: #9aa5d0;
+  --hud-accent: #a9c93a; --mod-loud: #a9c93a; --mod-open: #1a2360; --mod-stick: #080d2cb0; --mod-rim: #ffffff33;
+}
+:root[data-palette="night"] {
+  --globe-ui-surface: #0b0806f5; --globe-ui-surface-strong: #0b0806; --globe-ui-border: #0b0806; --globe-ui-raised: #24170d;
+  --globe-ui-fg: #c8803a; --globe-ui-muted: #9a6232;
+  --hud-accent: #8f5f1a; --hud-accent-fg: #0b0806; --hud-port: #b0452e; --hud-stbd: #5f7a3a; --mod-loud: #8f5f1a; --mod-open: #24170d; --mod-stick: #0b0806d0; --mod-rim: #4a2f16;
+}
+:root[data-palette="bright"] {
+  --globe-ui-surface: #000a33; --globe-ui-surface-strong: #000a33; --globe-ui-muted: #fff;
+  --hud-accent: #e4ff4a; --mod-loud: #e4ff4a; --mod-open: #1b2a9c; --mod-stick: #000a33; --mod-rim: #fff;
 }
 [data-part]:not([data-part="minimap"]), [data-part]:not([data-part="minimap"]) * { font-family: var(--globe-ui-font) !important; }
 [data-part], [data-part="camera"] > button, [data-part="instruments"] > *, [data-part="helm"] > * { border: 0 !important; border-radius: 3px !important; }
 [data-part="boat-card"], [data-part="instruments"] > *, [data-part="helm"] > *,
-[data-part="motor"], [data-part="anchor"], [data-part="sails"] { border-left: 4px solid #d6ff3d !important; }
+[data-part="motor"], [data-part="anchor"], [data-part="sails"] { border-left: 4px solid var(--mod-loud) !important; }
 [data-part="motor"], [data-part="anchor"], [data-part="sails"] { gap: 7px !important; padding: 0 9px !important; font-size: 16px !important; }
 [data-part="motor"] > span:last-child { bottom: 2px !important; }
 [data-part="helm"] strong + span { font-size: 13px !important; }
@@ -41,9 +60,9 @@ export default `MarineVerse mod 1: Regatta TV
 [data-bar] span, [data-part="boat-card"] small, [data-part="boat-card"] strong ~ span { font-size: 13px !important; }
 [data-part="boat-card"] strong, [data-part="helm"] strong { font-size: 16px; }
 [data-part="camera"] > button span { font-size: 15px; }
-[data-part][aria-expanded="true"] { background: #243082 !important; }
-[data-part="joystick"] > * { background: #0a124099 !important; border: 2px solid #ffffff59 !important; }
-[data-part="joystick"] > * > :last-child { background: #d6ff3d !important; box-shadow: none !important; }
+[data-part][aria-expanded="true"] { background: var(--mod-open) !important; }
+[data-part="joystick"] > * { background: var(--mod-stick) !important; border: 2px solid var(--mod-rim) !important; }
+[data-part="joystick"] > * > :last-child { background: var(--mod-loud) !important; box-shadow: none !important; }
 [data-screen="phone"] [data-part="helm"] > :last-child strong + span { display: none; }
 [data-screen="phone"] [data-part="helm"] > :last-child { gap: 6px; padding: 4px 8px !important; }
 @media (min-width: 701px) { [data-screen="phone"] [data-part="boat-card"] small { display: none; } }
@@ -53,10 +72,14 @@ export default `MarineVerse mod 1: Regatta TV
 
 === script.js
 // The graphics of a race on television. Without one: the boat, the wind and who is near
-const INK = '#0a1240';
-const BLUE = '#243082';
-const LOUD = '#d6ff3d';
-const PALE = '#b9c4f2';
+// Dark ground, second ground, loud, quiet words, words, every other row
+const COLORS = {
+  day: ['#0a1240', '#243082', '#d6ff3d', '#b9c4f2', '#fff', '#141e5cf0'],
+  dusk: ['#080d2c', '#1a2360', '#a9c93a', '#9aa5d0', '#dfe4f5', '#141b4a'],
+  night: ['#0b0806', '#24170d', '#8f5f1a', '#9a6232', '#c8803a', '#1c120b'],
+  bright: ['#000a33', '#1b2a9c', '#e4ff4a', '#fff', '#fff', '#1b2a9c'],
+};
+let INK, BLUE, LOUD, PALE, WHITE, ROW;
 const POINTS = 'N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW'.split(' ');
 const known = value => Number.isFinite(value);
 const miles = nm => (known(nm) ? nm.toFixed(nm < 1 ? 2 : nm < 100 ? 1 : 0) : '--');
@@ -133,9 +156,9 @@ function lowerThird(ctx, w, boat, small) {
   plate(ctx, 0, h * 0.62, w - (small ? 8 : 30), h * 0.38, LOUD, 10);
   plate(ctx, 0, 0, speed, h, BLUE, 0);
   plate(ctx, 0, 0, 5, h, LOUD);
-  write(ctx, known(boat.sog) ? boat.sog.toFixed(1) : '--', speed / 2 + 2, h * 0.6, small ? 34 : 54, '#fff', { align: 'center' });
+  write(ctx, known(boat.sog) ? boat.sog.toFixed(1) : '--', speed / 2 + 2, h * 0.6, small ? 34 : 54, WHITE, { align: 'center' });
   write(ctx, 'KNOTS', speed / 2 + 2, h * 0.88, small ? 13 : 16, LOUD, { align: 'center' });
-  write(ctx, (boat.name ?? '').toUpperCase(), speed + (small ? 9 : 12), h * 0.44, small ? 17 : 36, '#fff', { most: w - speed - (small ? 16 : 34) });
+  write(ctx, (boat.name ?? '').toUpperCase(), speed + (small ? 9 : 12), h * 0.44, small ? 17 : 36, WHITE, { most: w - speed - (small ? 16 : 34) });
   write(ctx, doing(boat), speed + (small ? 9 : 12), h * 0.89, small ? 12 : 19, INK, { weight: 600, most: w - speed - (small ? 16 : 54) });
 }
 
@@ -149,9 +172,9 @@ function raceStrip(ctx, w, race, { clock, facts, say }) {
   const each = 126;
   plate(ctx, first, 0, w - first, 62, INK, 14);
   facts.forEach(([name, text], i) => {
-    if (i) { ctx.fillStyle = '#ffffff40'; ctx.fillRect(first + i * each, 12, 1, 38); }
+    if (i) { ctx.globalAlpha = 0.35; ctx.fillStyle = PALE; ctx.fillRect(first + i * each, 12, 1, 38); ctx.globalAlpha = 1; }
     write(ctx, name, first + i * each + 14, 22, 14, PALE, { weight: 600 });
-    write(ctx, text, first + i * each + 14, 50, 26, '#fff', { most: each - 18 });
+    write(ctx, text, first + i * each + 14, 50, 26, WHITE, { most: each - 18 });
   });
   if (!say) return;
   // In two lines
@@ -160,8 +183,8 @@ function raceStrip(ctx, w, race, { clock, facts, say }) {
   let line = words.shift();
   font(ctx, 16, 600);
   while (words.length && ctx.measureText(line + ' ' + words[0]).width < w - x - 14) line += ' ' + words.shift();
-  write(ctx, line, x, 25, 16, '#fff', { weight: 600 });
-  write(ctx, words.join(' '), x, 46, 16, '#fff', { weight: 600, most: w - x - 14 });
+  write(ctx, line, x, 25, 16, WHITE, { weight: 600 });
+  write(ctx, words.join(' '), x, 46, 16, WHITE, { weight: 600, most: w - x - 14 });
 }
 
 // On a phone: the clock, and the two facts that matter most
@@ -172,8 +195,8 @@ function smallRace(ctx, w, race) {
   write(ctx, clock[1], w - 10, 22, 20, INK, { align: 'right' });
   plate(ctx, 0, 30, w, 32, INK, 8);
   const place = facts[0]?.[0] === 'PLACE' ? facts.shift()[1] : '';
-  write(ctx, place, 10, 53, 19, '#fff');
-  if (facts[0]) write(ctx, facts[0].join(' '), w - 14, 53, 16, '#fff', { align: 'right', weight: 600 });
+  write(ctx, place, 10, 53, 19, WHITE);
+  if (facts[0]) write(ctx, facts[0].join(' '), w - 14, 53, 16, WHITE, { align: 'right', weight: 600 });
 }
 
 // The boats nearby, the nearest first. They glide to their new row when that changes
@@ -189,8 +212,8 @@ function nearby(ctx, w, list, dt) {
   list.forEach(({ name, nm }, i) => {
     rowOf[name] = (rowOf[name] ?? i) + (i - (rowOf[name] ?? i)) * Math.min(1, dt * 5);
     const y = 32 + rowOf[name] * 30;
-    plate(ctx, 0, y, w, 28, i % 2 ? '#0a1240e0' : '#141e5cf0', 8);
-    write(ctx, name, 12, y + 20, 17, '#fff', { weight: 600, most: w - 84 });
+    plate(ctx, 0, y, w, 28, i % 2 ? INK : ROW, 8);
+    write(ctx, name, 12, y + 20, 17, WHITE, { weight: 600, most: w - 84 });
     write(ctx, miles(nm), w - 16, y + 20, 17, LOUD, { align: 'right' });
   });
 }
@@ -210,14 +233,15 @@ function wind(ctx, boat, bearing) {
     ctx.restore();
   }
   write(ctx, 'WIND ' + (known(boat.twd) ? POINTS[Math.round(boat.twd / 22.5) % 16] : ''), 94, 23, 16, PALE, { weight: 600 });
-  const w = write(ctx, known(boat.tws) ? boat.tws.toFixed(0) : '--', 94, 58, 38, '#fff');
-  write(ctx, 'kn', 99 + w, 58, 17, '#fff', { weight: 600 });
+  const w = write(ctx, known(boat.tws) ? boat.tws.toFixed(0) : '--', 94, 58, 38, WHITE);
+  write(ctx, 'kn', 99 + w, 58, 17, WHITE, { weight: 600 });
   write(ctx, 'Gusts ' + (known(mv.weather?.gustKnots) ? mv.weather.gustKnots.toFixed(0) : '--'), 94, 80, 16, LOUD, { weight: 600 });
 }
 
 mv.on('frame', ({ ctx, width, height, dt, time: now, boat, camera, photo }) => {
   if (photo || !boat) return;
   time = now;
+  [INK, BLUE, LOUD, PALE, WHITE, ROW] = COLORS[mv.palette] ?? COLORS.day;
   const race = mv.race;
   if (width <= 700 || height <= 500) { // a phone: one graphic, about the race when there is one
     const spot = mv.free({ width: 192, height: 62, near: 'bottom-left' });

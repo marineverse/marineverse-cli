@@ -27,38 +27,48 @@ export default `MarineVerse mod 1: Old LCD
   --hud-radius: 9px;
   --hud-shadow: 0 0 0 1px #000, 0 4px 10px #0007;
   --mod-glass: linear-gradient(170deg, #b6c0a2, #98a485);
+  --mod-ink: #12160f;
+  --mod-knob: #6a6e70;
 }
-/* The backlight */
+:root[data-palette="dusk"] {
+  --globe-ui-surface: #1c1e1f; --globe-ui-surface-strong: #141616; --globe-ui-raised: #2c2f30;
+  --globe-ui-fg: #cfd3c8; --globe-ui-muted: #9aa094;
+  --hud-accent: #8d9a78; --mod-glass: linear-gradient(170deg, #8f9b7a, #78846a); --mod-knob: #4a4d4f;
+}
+/* Strong sun: no greys */
+:root[data-palette="bright"] {
+  --globe-ui-surface: #0c0d0d; --globe-ui-surface-strong: #000; --globe-ui-fg: #fff; --globe-ui-muted: #fff;
+  --hud-accent: #dbe4c8; --mod-glass: linear-gradient(170deg, #dbe4c8, #c6d1b2); --mod-ink: #000;
+}
+/* The backlight, turned low */
 :root[data-palette="night"] {
-  --globe-ui-surface: #120f0e;
-  --globe-ui-surface-strong: #0e0b0a;
-  --globe-ui-fg: #f08a3c;
-  --globe-ui-muted: #b8622a;
-  --globe-ui-raised: #241a15;
-  --hud-accent: #e07a2c;
-  --hud-accent-fg: #180800;
-  --hud-port: #f0603c;
-  --hud-stbd: #f08a3c;
-  --mod-glass: linear-gradient(170deg, #d8742a, #b0541a);
+  --globe-ui-surface: #0e0b0a; --globe-ui-surface-strong: #0a0807; --globe-ui-raised: #1d140f;
+  --globe-ui-fg: #b8652a; --globe-ui-muted: #8f4e20;
+  --hud-accent: #a35018; --hud-accent-fg: #070300; --hud-port: #b04a2a; --hud-stbd: #b8652a;
+  --mod-glass: linear-gradient(170deg, #a35018, #934510); --mod-ink: #070300; --mod-knob: #2c1c12;
 }
+/* No shine on the rubber then */
+[data-palette="night"] [data-part] { --mod-shine: #ffffff12; }
 [data-part]:not([data-part="minimap"]), [data-part]:not([data-part="minimap"]) * { font-family: "Helvetica Neue", Arial, sans-serif !important; }
 /* Rubber keys: soft and raised */
 [data-part="boat-card"], [data-part="races"], [data-part="camera"] > button, [data-part="photo"], [data-part="fullscreen"],
 [data-part="helm"] > *, [data-part="motor"], [data-part="anchor"], [data-part="sails"], [data-part="joystick"] > * {
-  background: linear-gradient(#ffffff1c, #0000 45%, #0005), var(--globe-ui-surface) !important;
+  background: linear-gradient(var(--mod-shine, #ffffff1c), #0000 45%, #0005), var(--globe-ui-surface) !important;
   border: 2px solid #0a0b0b !important;
-  box-shadow: inset 0 1px 1px #ffffff3d, 0 2px 0 #000, 0 5px 10px #0007 !important;
+  box-shadow: inset 0 1px 1px var(--mod-shine, #ffffff3d), 0 2px 0 #000, 0 5px 10px #0007 !important;
 }
 /* Pressed */
 [data-part][aria-expanded="true"] { box-shadow: inset 0 3px 6px #000 !important; color: var(--hud-accent) !important; }
-[data-part="joystick"] > * > :last-child { background: radial-gradient(circle at 50% 35%, #6a6e70, #2b2e30 70%) !important; box-shadow: inset 0 1px 2px #fff6, 0 3px 6px #000 !important; }
+[data-part="joystick"] > * > :last-child { background: radial-gradient(circle at 50% 35%, var(--mod-knob), #1b1d1e 75%) !important; box-shadow: inset 0 1px 2px var(--mod-shine, #fff6), 0 3px 6px #000 !important; }
 [data-part="minimap"] { border: 5px solid #1b1d1e !important; border-radius: 9px !important; }
 /* The bar is a window: script.js draws its digits, as there is no such font. The words stay for those who have them read aloud */
 [data-part="instruments"] > :not([data-open]) { background: none !important; border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; }
 [data-bar] { width: 330px; height: 66px; }
 [data-part="instruments"] > :not([data-open]) [data-bar] > span { opacity: 0; }
 /* Opened: all of it on the glass */
-[data-part="instruments"] > [data-open] { background: var(--mod-glass) !important; border: 5px solid #1b1d1e !important; --glass-fg: #12160f; --glass-muted: #2c3426; --hud-port: #12160f; --hud-stbd: #12160f; color: #12160f; }
+[data-part="instruments"] > [data-open] { background: var(--mod-glass) !important; border: 5px solid #1b1d1e !important; --glass-fg: var(--mod-ink); --glass-muted: var(--mod-ink); --hud-port: var(--mod-ink); --hud-stbd: var(--mod-ink); color: var(--mod-ink); }
+/* At night so much glass would be too bright: amber words on black */
+[data-palette="night"] [data-part="instruments"] > [data-open] { background: #0a0807 !important; --glass-fg: #b8652a; --glass-muted: #8f4e20; --hud-port: #b8652a; --hud-stbd: #b8652a; color: #b8652a; }
 /* Room for "Down 25 m" */
 [data-part="motor"], [data-part="anchor"], [data-part="sails"] { gap: 6px !important; padding: 0 8px !important; font-size: 13px !important; }
 [data-part="anchor"] > span { margin: 0 !important; }
@@ -80,8 +90,14 @@ export default `MarineVerse mod 1: Old LCD
 const LIT = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abfgcd', '-': 'g', ' ': '' };
 // From where to where: x, y, x, y in digits' widths and half heights
 const ENDS = { a: [0, 0, 1, 0], b: [1, 0, 1, 1], c: [1, 1, 1, 2], d: [0, 2, 1, 2], e: [0, 1, 0, 2], f: [0, 0, 0, 1], g: [0, 1, 1, 1] };
-const DARK = '#10150d';
-const GHOST = '#10150d14'; // unlit segments never vanish quite
+// The glass from light to dark, the segments, the unlit ones (they never vanish quite), the names, the housing's edge
+const COLORS = {
+  day: ['#b6c0a2', '#98a485', '#10150d', '#10150d14', '#eef0ea', '#4b4e50'],
+  dusk: ['#8f9b7a', '#78846a', '#0a0e08', '#0a0e0818', '#cfd3c8', '#36393b'],
+  night: ['#a35018', '#934510', '#070300', '#07030020', '#b8652a', '#2a1d14'],
+  bright: ['#dbe4c8', '#c6d1b2', '#000', '#0000000d', '#fff', '#777'],
+};
+let [LIGHT, SHADE, DARK, GHOST, NAME, EDGE] = COLORS.day;
 
 // Text that ends at "right", h high. signs: how many places the glass has
 function digits(ctx, text, right, top, h, signs) {
@@ -118,7 +134,6 @@ function word(ctx, text, x, y, size = 11, align = 'left', color = DARK) {
   ctx.fillText(text, x, y);
 }
 
-const night = () => mv.palette === 'night';
 function box(ctx, x, y, w, h, radius, color) {
   ctx.fillStyle = color;
   ctx.beginPath();
@@ -126,13 +141,13 @@ function box(ctx, x, y, w, h, radius, color) {
   ctx.fill();
 }
 function housing(ctx, x, y, w, h) {
-  box(ctx, x, y, w, h, 9, '#4b4e50');
+  box(ctx, x, y, w, h, 9, EDGE);
   box(ctx, x + 1, y + 1, w - 2, h - 2, 8, '#1b1d1e');
 }
 function glass(ctx, x, y, w, h) {
   const light = ctx.createLinearGradient(x, y, x + w * 0.2, y + h);
-  light.addColorStop(0, night() ? '#d8742a' : '#b6c0a2');
-  light.addColorStop(1, night() ? '#b0541a' : '#98a485');
+  light.addColorStop(0, LIGHT);
+  light.addColorStop(1, SHADE);
   box(ctx, x, y, w, h, 4, light);
   // It lies deep: a shadow along the top and the left
   ctx.fillStyle = '#0003';
@@ -198,7 +213,7 @@ const UNITS = {
 const painted = {};
 function unit(name, boat) {
   const { sog, aws, awa, hdg, cog, landNm, waypoint } = boat;
-  const state = [sog, aws, awa, hdg, cog, landNm, waypoint?.nm].map(value => value?.toFixed(1)).join() + mv.stats?.totalNm + night();
+  const state = [sog, aws, awa, hdg, cog, landNm, waypoint?.nm].map(value => value?.toFixed(1)).join() + mv.stats?.totalNm + mv.palette;
   const one = painted[name] ??= { canvas: new OffscreenCanvas(340, 340) };
   if (one.state === state) return one.canvas;
   one.state = state;
@@ -208,7 +223,7 @@ function unit(name, boat) {
   housing(ctx, 0, 0, 170, 170);
   glass(ctx, 12, 12, 146, 124);
   UNITS[name](ctx, boat);
-  word(ctx, name, 85, 157, 14, 'center', night() ? '#f08a3c' : '#eef0ea');
+  word(ctx, name, 85, 157, 14, 'center', NAME);
   return one.canvas;
 }
 
@@ -233,6 +248,7 @@ function bar(ctx, boat, phone) {
 
 mv.on('frame', ({ ctx, width, height, boat, photo }) => {
   if (photo || !boat) return;
+  [LIGHT, SHADE, DARK, GHOST, NAME, EDGE] = COLORS[mv.palette] ?? COLORS.day;
   const phone = width <= 700 || height <= 500;
   bar(ctx, boat, phone);
   if (phone) return;

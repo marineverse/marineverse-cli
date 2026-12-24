@@ -36,12 +36,20 @@ export default `MarineVerse mod 1: OpenBridge
   --hud-accent: #8ab8f5;
   --hud-accent-fg: #10151a;
 }
+:root[data-palette='dusk'] {
+  --globe-ui-surface: #14171aeb;
+  --globe-ui-surface-strong: #14171a;
+  --globe-ui-fg: #cbd0d4;
+  --globe-ui-muted: #929aa1;
+  --globe-ui-border: #ffffff1f;
+  --hud-accent: #6d93c6;
+}
 :root[data-palette='bright'] {
-  --globe-ui-surface: #ffffffeb;
+  --globe-ui-surface: #ffffff;
   --globe-ui-surface-strong: #ffffff;
   --globe-ui-fg: #10151a;
-  --globe-ui-muted: #46515b;
-  --globe-ui-border: #10151a40;
+  --globe-ui-muted: #2b343c;
+  --globe-ui-border: #10151a80;
   --hud-accent: #1f66b5;
   --hud-accent-fg: #ffffff;
 }
@@ -52,6 +60,7 @@ export default `MarineVerse mod 1: OpenBridge
   --globe-ui-muted: #a04040;
   --globe-ui-border: #cc44444d;
   --hud-accent: #cc4444;
+  --hud-accent-fg: #08090b;
 }
 [data-part='boat-card'], [data-part='camera'] button, [data-part='fullscreen'], [data-part='minimap'] {
   border-radius: 4px !important;
@@ -106,6 +115,9 @@ export default `MarineVerse mod 1: OpenBridge
 }
 [data-screen='phone'] [data-part='motor'] {
   padding-bottom: 6px;
+}
+[data-palette='night'] [data-part='joystick'] > * > div:last-child {
+  opacity: 0.55;
 }
 
 === widgets.json

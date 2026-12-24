@@ -25,33 +25,53 @@ export default `MarineVerse mod 1: Console 2000s
   --hud-radius: 22px;
   --globe-ui-font: "Trebuchet MS", "Lucida Grande", "Segoe UI", sans-serif;
   --hud-port: #ff7a6b;
+  --mod-glass: linear-gradient(#66778aee, #3a4653ee 26px, #161c24f4 26px, #27313cf4);
+  --mod-stick: radial-gradient(#24506ecc, #0a1118ee);
+  --mod-rim: #b9c6d2;
+  --mod-gloss: #fff9;
+  --mod-glow: #49b8ff;
   /* A metal rim, for the opened panels too */
-  --hud-shadow: 0 0 0 2px #b9c6d2, 0 0 0 3px #0a0e13, 0 4px 12px #000a;
+  --hud-shadow: 0 0 0 2px var(--mod-rim), 0 0 0 3px #0a0e13, 0 4px 12px #000a;
 }
+/* Night: the lamps of the dials in amber */
+:root[data-palette="night"] {
+  --globe-ui-surface: #0d0a08f2; --globe-ui-surface-strong: #0d0a08; --globe-ui-fg: #cc9460; --globe-ui-muted: #a06e44; --globe-ui-border: #4a352288;
+  --hud-accent: #b8601a; --hud-port: #c8553f; --hud-stbd: #64803c; --mod-rim: #4d3a29; --mod-gloss: #ffffff14; --mod-glow: #7a3a10;
+  --mod-glass: linear-gradient(#241b14f4, #18120df4 26px, #0a0806fa 26px, #120d0afa); --mod-stick: radial-gradient(#2a180cee, #0a0806f2);
+}
+:root[data-palette="dusk"] {
+  --globe-ui-fg: #d4dde5; --globe-ui-muted: #a3b4c3; --hud-accent: #d87a22; --mod-rim: #76838f; --mod-gloss: #ffffff40; --mod-glow: #2f7cad;
+  --mod-glass: linear-gradient(#3e4a57f0, #252e38f0 26px, #10151bf6 26px, #1b222bf6); --mod-stick: radial-gradient(#183850dd, #080d13f0);
+}
+:root[data-palette="bright"] { --globe-ui-surface: #0a0f15; --globe-ui-surface-strong: #0a0f15; --globe-ui-fg: #fff; --globe-ui-muted: #fff; --mod-rim: #fff; --mod-glow: #0000; --mod-glass: linear-gradient(#2a3642, #18212b 26px, #05080c 26px, #0a0f15); }
 [data-picture] { filter: saturate(1.3) contrast(1.12) brightness(1.05); }
+[data-palette="night"] [data-picture] { filter: saturate(1.2); }
 [data-part]:not([data-part="minimap"]), [data-part]:not([data-part="minimap"]) * { font-family: var(--globe-ui-font) !important; }
 /* Dark glass: light on the upper half and a hard edge in the middle */
 [data-part="boat-card"], [data-part="camera"] > button, [data-part="photo"], [data-part="fullscreen"],
 [data-part="instruments"] > *, [data-part="helm"] > *, [data-part="minimap"],
 [data-part="motor"], [data-part="anchor"], [data-part="sails"] {
-  background: linear-gradient(#66778aee, #3a4653ee 26px, #161c24f4 26px, #27313cf4) !important;
+  background: var(--mod-glass) !important;
   border: 0 !important;
   border-radius: 22px !important;
-  box-shadow: var(--hud-shadow), inset 0 1px 0 #fff9 !important;
+  box-shadow: var(--hud-shadow), inset 0 1px 0 var(--mod-gloss) !important;
 }
-[data-part][aria-expanded="true"] { box-shadow: 0 0 0 2px #ff8a1f, 0 0 0 3px #0a0e13, 0 0 14px #ff8a1f !important; }
-[data-bar] strong { font-style: italic; text-shadow: 0 0 8px #49b8ffcc; }
+[data-part][aria-expanded="true"] { box-shadow: 0 0 0 2px var(--hud-accent), 0 0 0 3px #0a0e13, 0 0 14px var(--hud-accent) !important; }
+[data-bar] strong { font-style: italic; text-shadow: 0 0 8px var(--mod-glow); }
 [data-bar] span, [data-part="boat-card"] small, [data-part="boat-card"] strong ~ span { font-size: 11px !important; }
 /* The joystick as a dial */
-[data-part="joystick"] > * { background: radial-gradient(#24506ecc, #0a1118ee) !important; border: 5px solid #a9b7c4 !important; box-shadow: 0 0 0 1px #0a0e13, 0 4px 12px #000a; }
+[data-part="joystick"] > * { background: var(--mod-stick) !important; border: 5px solid var(--mod-rim) !important; box-shadow: 0 0 0 1px #0a0e13, 0 4px 12px #000a; }
 /* The open map as a radar in a metal frame, with a beam that goes round over it */
-[data-part="minimap"][data-state="expanded"] { box-shadow: 0 0 0 5px #a9b7c4, 0 0 0 6px #0a0e13, 0 4px 12px #000a !important; }
-[data-part="minimap"][data-state="expanded"] > :first-child * { background: #1b222b !important; color: #fff !important; border-radius: 10px !important; }
+[data-part="minimap"][data-state="expanded"] { box-shadow: 0 0 0 5px var(--mod-rim), 0 0 0 6px #0a0e13, 0 4px 12px #000a !important; }
+[data-part="minimap"][data-state="expanded"] > :first-child * { background: var(--globe-ui-surface-strong) !important; color: var(--globe-ui-fg) !important; border-radius: 10px !important; }
 [data-part="minimap"][data-state="expanded"]::after {
   content: ""; position: absolute; left: 50%; top: 50%; width: 360px; height: 360px; margin: -180px; z-index: 9; pointer-events: none;
-  background: conic-gradient(#0000 75%, #49d0ff66);
+  background: conic-gradient(#0000 75%, var(--mod-glow));
+  opacity: 0.4;
   animation: beam 4s linear infinite;
 }
+[data-palette="dusk"] [data-part="minimap"][data-state="expanded"] > :last-child { filter: brightness(calc(0.75 * var(--globe-ui-dim, 1))); }
+[data-palette="night"] [data-part="minimap"][data-state="expanded"] > :last-child { filter: sepia(0.6) brightness(calc(0.7 * var(--globe-ui-dim, 1))); }
 /* On phones only who has the helm */
 [data-screen="phone"] [data-part="helm"] > :last-child strong + span { display: none; }
 /* The battery line stays clear of the words over it */
@@ -186,5 +206,15 @@ mv.on('frame', ({ ctx, width, height, boat, photo }) => {
   }
   const one = height > 500 && mv.free({ width: 112, height: 112, near: 'left' });
   if (one) dial(ctx, one.x + 56, one.y + 56, 54, boat.sog, 12, 2, 10, 'KNOTS', gear);
+});
+
+// At dusk and at night all of the above gets darker. mv.palette is what the person chose, or the sun
+const SHADE = { dusk: '#0508104d', night: '#1c0a00a0' };
+mv.on('frame', ({ ctx, width, height, photo }) => {
+  if (photo || !SHADE[mv.palette]) return;
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-atop'; // only where something is drawn
+  ctx.fillStyle = SHADE[mv.palette];
+  ctx.fillRect(0, 0, width, height);
 });
 `;

@@ -27,17 +27,27 @@ export default `MarineVerse mod 1: Teletext
 :root {
   --globe-ui-surface: #000;
   --globe-ui-surface-strong: #000;
-  --globe-ui-fg: #fff;
-  --globe-ui-muted: #0ff;
+  --globe-ui-fg: var(--mod-white);
+  --globe-ui-muted: var(--mod-cyan);
   --globe-ui-border: #000;
-  --globe-ui-raised: #00f;
-  --hud-accent: #ff0;
+  --globe-ui-raised: var(--mod-blue);
+  --hud-accent: var(--mod-yellow);
   --hud-accent-fg: #000;
-  --hud-port: #f00;
-  --hud-stbd: #0f0;
+  --hud-port: var(--mod-red);
+  --hud-stbd: var(--mod-green);
   --hud-radius: 0px;
   --hud-shadow: none;
+  --mod-red: #f00; --mod-green: #0f0; --mod-yellow: #ff0; --mod-blue: #00f; --mod-cyan: #0ff; --mod-white: #fff;
 }
+/* The television turned down. The same colours for the page are in SETS of script.js */
+:root[data-palette="dusk"] {
+  --mod-red: #c00; --mod-green: #00c000; --mod-yellow: #c8c800; --mod-blue: #0000b8; --mod-cyan: #00c0c0; --mod-white: #ccc;
+}
+:root[data-palette="night"] {
+  --mod-red: #7a1a10; --mod-green: #467a2a; --mod-yellow: #a8862a; --mod-blue: #1c1c5c; --mod-cyan: #3c7c7c; --mod-white: #b09a80;
+}
+/* Strong sun: the small words white too */
+:root[data-palette="bright"] { --globe-ui-muted: #fff; }
 [data-part], [data-part] * { border-radius: 0 !important; }
 [data-part]:not([data-part="minimap"]), [data-part]:not([data-part="minimap"]) * {
   font-family: "Lucida Console", Monaco, monospace !important;
@@ -47,24 +57,24 @@ export default `MarineVerse mod 1: Teletext
   box-shadow: none !important;
 }
 [data-part="joystick"] > * { background: #000 !important; }
-[data-part="boat-card"] strong, [data-bar] strong { color: #ff0; }
+[data-part="boat-card"] strong, [data-bar] strong { color: var(--mod-yellow); }
 [data-bar] span, [data-part="boat-card"] strong ~ * { font-size: 11px !important; }
 /* As the four coloured keys of a remote control */
-[data-part="motor"] { box-shadow: inset 10px 0 #f00 !important; }
-[data-part="anchor"] { box-shadow: inset 10px 0 #0f0 !important; }
-[data-part="sails"] { box-shadow: inset 10px 0 #ff0 !important; }
-[data-part="helm"] > :last-child { box-shadow: inset 10px 0 #0ff !important; }
-[data-part][aria-expanded="true"] { background: #00f !important; }
-[data-part="joystick"] > * > :last-child { background: #0ff !important; box-shadow: none !important; }
+[data-part="motor"] { box-shadow: inset 10px 0 var(--mod-red) !important; }
+[data-part="anchor"] { box-shadow: inset 10px 0 var(--mod-green) !important; }
+[data-part="sails"] { box-shadow: inset 10px 0 var(--mod-yellow) !important; }
+[data-part="helm"] > :last-child { box-shadow: inset 10px 0 var(--mod-cyan) !important; }
+[data-part][aria-expanded="true"] { background: var(--mod-blue) !important; }
+[data-part="joystick"] > * > :last-child { background: var(--mod-cyan) !important; box-shadow: none !important; }
 [data-part="motor"], [data-part="anchor"], [data-part="sails"] { gap: 6px !important; padding: 0 8px 0 18px !important; font-size: 12px !important; }
 [data-part="motor"] > span:last-child { bottom: 2px !important; }
 /* The keys under the page */
 [data-screen="phone"] [data-part^="button-"] { display: none; }
-[data-part^="button-"] { width: 110px; height: 44px; min-height: 0 !important; padding: 0 !important; color: #000; font-size: 15px; }
-[data-part="button-p151"] { background: #f00; color: #fff; }
-[data-part="button-p152"] { background: #0f0; }
-[data-part="button-map"] { background: #ff0; }
-[data-part="button-logbook"] { background: #0ff; }
+[data-part^="button-"] { filter: brightness(var(--globe-ui-dim, 1)); width: 110px; height: 44px; min-height: 0 !important; padding: 0 !important; color: #000; font-size: 15px; }
+[data-part="button-p151"] { background: var(--mod-red); color: var(--mod-white); }
+[data-part="button-p152"] { background: var(--mod-green); }
+[data-part="button-map"] { background: var(--mod-yellow); }
+[data-part="button-logbook"] { background: var(--mod-cyan); }
 [data-part="helm"] > :last-child { padding-left: 20px !important; }
 [data-screen="phone"] [data-part="helm"] svg:last-child { display: none; }
 @media (max-width: 1000px) { [data-part="helm"] > :last-child strong + span { display: none; } }
@@ -78,7 +88,12 @@ export default `MarineVerse mod 1: Teletext
 const FONT = {};
 "A4ahhvhh Buhhuhhu Cehggghe Duhhhhhu Evgguggv Fvgguggg Gehggjhf Hhhhvhhh Ie44444e J11111he Khikokih Lggggggv Mhrllhhh Nhhpljhh Oehhhhhe Puhhuggg Qehhhlid Ruhhukih Sehge1he Tv444444 Uhhhhhhe Vhhhaa44 Whhhllla Xhha4ahh Yhha4444 Zv1248gv a00e1fhf bgguhhhu c00fgggf d11fhhhf e00ehvge f244e444 g00fhhhf1e hgguhhhh i40c444e j404444448 k889aca9 lc44444e m00qllll n00uhhhh o00ehhhe p00uhhhugg q00fhhhf11 r00bc888 s00fge1u t44e4442 u00hhhhf v00hhaa4 w00hhlla x00ha4ah y00hhhhf1e z00v248v 04ahhha4 14c4444e 2eh168gv 3v1261he 426aiv22 5vgu11he 668guhhe 7v124888 8ehhehhe 9ehhf12c .0000044 ,0000448 :0040004 -000e /11248gg '448"
   .split(' ').forEach(sign => { FONT[sign[0]] = [...sign.slice(1)].map(row => parseInt(row, 32)); });
-const COLORS = { r: '#f00', g: '#0f0', y: '#ff0', b: '#00f', c: '#0ff', w: '#fff' };
+const SETS = {
+  day: { r: '#f00', g: '#0f0', y: '#ff0', b: '#00f', c: '#0ff', w: '#fff' },
+  dusk: { r: '#c00', g: '#00c000', y: '#c8c800', b: '#0000b8', c: '#00c0c0', w: '#ccc' },
+  night: { r: '#7a1a10', g: '#467a2a', y: '#a8862a', b: '#1c1c5c', c: '#3c7c7c', w: '#b09a80' },
+};
+let COLORS = SETS.day;
 
 // The page is painted here, only when it changes. A letter has 12 x 20 pixels
 const sheet = new OffscreenCanvas(480, 480);
@@ -180,13 +195,14 @@ function picture(row, rows, second) {
   const high = Math.min(3, mv.weather?.waveMetres ?? 0.5);
   const top = x => Math.round(rows * 3 - 4 + Math.sin(x / 5 + second) * high);
   const down = top(56) - 9;
-  BOAT.forEach((blocks, y) => [...blocks].forEach((b, x) => { if (b === '#') block(50 + x, down + y, y > 6 ? '#f00' : '#fff'); }));
-  for (let x = 0; x < 80; x++) for (let y = top(x); y < rows * 3; y++) block(x, y, y === top(x) ? '#0ff' : '#00f');
+  BOAT.forEach((blocks, y) => [...blocks].forEach((b, x) => { if (b === '#') block(50 + x, down + y, y > 6 ? COLORS.r : COLORS.w); }));
+  for (let x = 0; x < 80; x++) for (let y = top(x); y < rows * 3; y++) block(x, y, y === top(x) ? COLORS.c : COLORS.b);
 }
 
 function paint(columns, rows, now) {
   const wide = columns === 40;
   const [title, body] = pages[wide ? page : 151]; // a phone: only the forecast
+  COLORS = SETS[mv.palette] ?? SETS.day;
   pen.fillStyle = '#000';
   pen.fillRect(0, 0, 480, 480);
   if (!wide) {
@@ -213,7 +229,7 @@ mv.on('frame', ({ ctx, width, height, boat, photo }) => {
     const spot = mv.free({ ...size, near: 'bottom-left' });
     if (!spot) continue;
     const now = shipTime(Date.now());
-    const state = page + ' ' + rows + ' ' + now.getUTCSeconds();
+    const state = page + ' ' + rows + ' ' + now.getUTCSeconds() + mv.palette;
     if (state !== painted) paint(columns, rows, now);
     painted = state;
     ctx.fillStyle = '#000';

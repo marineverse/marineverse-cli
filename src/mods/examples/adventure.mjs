@@ -22,7 +22,7 @@ export default `MarineVerse mod 1: Text adventure
 === style.css
 :root {
   --globe-ui-surface: #2a2d9e;
-  --globe-ui-surface-strong: #2a2d9e;
+  --globe-ui-surface-strong: var(--globe-ui-surface);
   --globe-ui-fg: #ffffff;
   --globe-ui-muted: #c3c8ff;
   --globe-ui-border: #8f96ff;
@@ -30,25 +30,31 @@ export default `MarineVerse mod 1: Text adventure
   --hud-accent-fg: #1c1f7a;
   --hud-radius: 0px;
 }
+/* The set turned down in the evening, up in the sun. script.js has the same colours */
+:root[data-palette="dusk"] { --globe-ui-surface: #1c1f70; --globe-ui-fg: #e4e7ff; --globe-ui-muted: #a5abee; --globe-ui-border: #6a70cc; --hud-accent: #dcc65e; --hud-accent-fg: #12144e; }
+:root[data-palette="night"] { --globe-ui-surface: #0a0b2a; --globe-ui-fg: #969ce0; --globe-ui-muted: #7278bc; --globe-ui-border: #30347c; --hud-accent: #a08c44; --hud-accent-fg: #0a0b2a; }
+:root[data-palette="bright"] { --globe-ui-surface: #12148a; --globe-ui-fg: #ffffff; --globe-ui-muted: #ffffff; --globe-ui-border: #c3c8ff; --hud-accent: #ffe97a; --hud-accent-fg: #0a0b4a; }
 [data-picture] { filter: saturate(1.9) contrast(1.2) brightness(1.2); }
+[data-palette="dusk"] [data-picture], [data-palette="night"] [data-picture] { filter: saturate(1.6); }
 [data-part], [data-part] * { border-radius: 0 !important; }
 [data-part], [data-part]:not([data-part="minimap"]) * { font-family: ui-monospace, Menlo, Consolas, monospace !important; }
 [data-part="boat-card"], [data-part="camera"] > button, [data-part="photo"], [data-part="fullscreen"], [data-part="instruments"] > *,
 [data-part="helm"] > *, [data-part="joystick"] > *, [data-part="motor"], [data-part="anchor"], [data-part="sails"], [data-part="minimap"] {
-  background: #2a2d9e !important;
-  border: 3px solid #8f96ff !important;
+  background: var(--globe-ui-surface) !important;
+  border: 3px solid var(--globe-ui-border) !important;
 }
 /* The commands and what is open are printed the other way round */
-[data-part^="button-"] { width: 120px; min-width: 0; min-height: 52px; padding: 2px; border: 0; background: #c3c8ff; color: #1c1f7a; font-size: 15px; }
-[data-part^="button-"] small { color: #1c1f7a; font-size: 12px; }
-[data-part^="button-"]:hover, [data-part][aria-expanded="true"], [data-part="joystick"] > * > :last-child { background: #ffe97a !important; }
-[data-part][aria-expanded="true"] * { color: #1c1f7a !important; }
-[data-part="camera"] kbd, [data-part="camera"] kbd ~ * { background: none; color: #ffffff; }
+[data-part^="button-"] { width: 120px; min-width: 0; min-height: 52px; padding: 2px; border: 0; background: var(--globe-ui-muted); color: var(--hud-accent-fg); font-size: 15px; }
+[data-part^="button-"] small { color: var(--hud-accent-fg); font-size: 12px; }
+[data-part^="button-"]:hover, [data-part][aria-expanded="true"], [data-part="joystick"] > * > :last-child { background: var(--hud-accent) !important; }
+[data-part][aria-expanded="true"] * { color: var(--hud-accent-fg) !important; }
+[data-part="camera"] kbd, [data-part="camera"] kbd ~ * { background: none; color: var(--globe-ui-fg); }
 [data-bar] span, [data-part="boat-card"] span, [data-part="clock"] small, [data-part="helm"] span { font-size: 12px; }
 [data-part="boat-card"] * { letter-spacing: -0.05em; }
 [data-part="motor"], [data-part="anchor"], [data-part="sails"] { gap: 6px !important; padding: 0 8px !important; }
 [data-part="motor"] > span:last-child { bottom: 2px !important; }
 [data-screen="desktop"] [data-part="boat-card"] { max-width: 400px !important; }
+[data-palette="night"] [data-part^="button-"]:not(:hover), [data-palette="night"] [data-part^="button-"]:not(:hover) small { background: #30347c; color: #b4b9f0; }
 [data-screen="phone"] [data-part^="button-"] { width: 92px; }
 /* An opened panel comes where these were */
 [data-screen="desktop"]:has([data-part][aria-expanded="true"]) [data-part="helm"], [data-screen="phone"]:has([data-part][aria-expanded="true"]) [data-part^="button-"] { visibility: hidden; }
@@ -165,7 +171,9 @@ mv.on('view', buttons);
 mv.on('viewer', buttons);
 
 // ---------- The screen ----------
-const BLUE = '#2a2d9e', PALE = '#c3c8ff', EDGE = '#8f96ff', INK = '#1c1f7a';
+// Ground, letters, frame, letters on the frame, commands: by the brightness the person chose
+const COLORS = { day: ['#2a2d9e', '#c3c8ff', '#8f96ff', '#1c1f7a', '#ffffff'], dusk: ['#1c1f70', '#a5abee', '#6a70cc', '#12144e', '#e4e7ff'], night: ['#0a0b2a', '#7278bc', '#30347c', '#969ce0', '#969ce0'], bright: ['#12148a', '#ffffff', '#c3c8ff', '#0a0b4a', '#ffe97a'] };
+let BLUE, PALE, EDGE, INK, ASKED;
 // The story in rows, broken as when all is typed, so no word jumps to the next row
 const rowsOf = (cols, count) => story.flatMap((words, i) => {
   const rows = [''];
@@ -184,13 +192,13 @@ let rows = [], shape = '';
 function text(ctx, x, y, cols, most, size, time, dt) {
   const w = cols * size * 6 + 2, h = most * size * 10, whole = story.at(-1)?.length ?? 0;
   typed = Math.min(whole, typed + dt * 60);
-  const next = [cols, most, moves, whole, Math.floor(typed)].join();
+  const next = [cols, most, moves, whole, Math.floor(typed), mv.palette].join();
   if (next !== shape) {
     shape = next;
     page.width = w * 2; page.height = h * 2;
     pen.scale(2, 2);
     rows = rowsOf(cols, Math.floor(typed)).slice(-most);
-    rows.forEach((row, i) => print(pen, row, 0, i * size * 10, size, row[0] === '>' ? '#ffffff' : PALE));
+    rows.forEach((row, i) => print(pen, row, 0, i * size * 10, size, row[0] === '>' ? ASKED : PALE));
   }
   ctx.drawImage(page, x, y, w, h);
   ctx.fillStyle = PALE;
@@ -199,6 +207,7 @@ function text(ctx, x, y, cols, most, size, time, dt) {
 
 mv.on('frame', ({ ctx, width, height, dt, time, boat, photo }) => {
   if (photo || !boat) return;
+  [BLUE, PALE, EDGE, INK, ASKED] = COLORS[mv.palette] ?? COLORS.day;
   const block = (color, ...box) => { ctx.fillStyle = color; ctx.fillRect(...box); };
   if (small()) {
     // Up to four rows: right under the boat, or in a low view beside it or beside the buttons

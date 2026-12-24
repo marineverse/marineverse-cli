@@ -20,7 +20,7 @@ export default `MarineVerse mod 1: Flight simulator
 === style.css
 :root {
   --globe-ui-surface: #3c3c3c;
-  --globe-ui-surface-strong: #3c3c3c;
+  --globe-ui-surface-strong: var(--globe-ui-surface);
   --globe-ui-raised: #555555;
   --globe-ui-fg: #ffffff;
   --globe-ui-muted: #d0d0d0;
@@ -28,22 +28,29 @@ export default `MarineVerse mod 1: Flight simulator
   --hud-accent: #ffff55;
   --hud-accent-fg: #000000;
   --hud-radius: 0px;
-  --hud-shadow: inset 2px 2px 0 #8a8a8a, inset -2px -2px 0 #1c1c1c, 0 0 0 2px #000;
+  --mod-light: #8a8a8a;
+  --mod-dark: #1c1c1c;
+  --hud-shadow: inset 2px 2px 0 var(--mod-light), inset -2px -2px 0 var(--mod-dark), 0 0 0 2px #000;
 }
+/* At night the panel has red light, as in a cockpit. script.js has the same colours */
+:root[data-palette="dusk"] { --globe-ui-surface: #2c2a2a; --globe-ui-fg: #e8dcc8; --globe-ui-muted: #bcb09c; --globe-ui-border: #000000; --hud-accent: #e0c040; --hud-accent-fg: #000000; --mod-light: #5c5856; --mod-dark: #141212; }
+:root[data-palette="night"] { --globe-ui-surface: #181010; --globe-ui-raised: #2c1a18; --globe-ui-fg: #d8604a; --globe-ui-muted: #b8503c; --globe-ui-border: #000000; --hud-accent: #b8741e; --hud-accent-fg: #000000; --mod-light: #3a2420; --mod-dark: #080404; }
+:root[data-palette="bright"] { --globe-ui-surface: #181818; --globe-ui-fg: #ffffff; --globe-ui-muted: #ffffff; --globe-ui-border: #ffffff; --hud-accent: #ffff55; --hud-accent-fg: #000000; --mod-light: #ffffff; --mod-dark: #000000; }
 [data-picture] { filter: blur(0.8px) contrast(1.25) saturate(1.7) brightness(1.25); }
+[data-palette="dusk"] [data-picture], [data-palette="night"] [data-picture] { filter: blur(0.8px) saturate(1.4); }
 [data-part], [data-part] * { border-radius: 0 !important; }
 [data-part], [data-part]:not([data-part="minimap"]) * { font-family: "Lucida Console", ui-monospace, Menlo, Consolas, monospace !important; }
 [data-part="boat-card"], [data-part="camera"] > button, [data-part="photo"], [data-part="fullscreen"], [data-part="instruments"] > *,
 [data-part="helm"] > *, [data-part="joystick"] > *, [data-part="motor"], [data-part="anchor"], [data-part="sails"], [data-part="minimap"] {
-  background: #3c3c3c !important;
+  background: var(--globe-ui-surface) !important;
   border: 0 !important;
   box-shadow: var(--hud-shadow) !important;
 }
-[data-part][aria-expanded="true"] { background: #1c1c1c !important; box-shadow: inset 0 0 0 2px #ffff55 !important; }
-[data-reading] strong { color: #ffff55; }
-[data-part="joystick"] > * > :last-child { background: #ffff55 !important; box-shadow: var(--hud-shadow) !important; }
+[data-part][aria-expanded="true"] { background: var(--mod-dark) !important; box-shadow: inset 0 0 0 2px var(--hud-accent) !important; }
+[data-reading] strong { color: var(--hud-accent); }
+[data-part="joystick"] > * > :last-child { background: var(--hud-accent) !important; box-shadow: var(--hud-shadow) !important; }
 [data-part]:not([data-part="instruments"]) strong { text-transform: uppercase; }
-[data-part="camera"] kbd, [data-part="camera"] kbd ~ * { background: none; color: #ffffff; }
+[data-part="camera"] kbd, [data-part="camera"] kbd ~ * { background: none; color: var(--globe-ui-fg); }
 [data-part="boat-card"] * { letter-spacing: -0.04em; }
 [data-bar] span, [data-part="boat-card"] span, [data-part="clock"] small, [data-part="helm"] span { font-size: 12px; }
 [data-part="motor"], [data-part="anchor"], [data-part="sails"] { gap: 6px !important; padding: 0 10px !important; font-size: 12px !important; }
@@ -60,7 +67,11 @@ export default `MarineVerse mod 1: Flight simulator
 // Everything on the panel is plotted in big dots, as on a screen of 1990
 // Letters of 5 by 7 dots, from the space to Z: 8 signs each, dot by dot down the columns
 const FONT = '000000000005u000003g01o02hvh8vok28l7uah4c9i0g4p3a0g5ci9m00006180010i470000e24g8058e7u71a1043s20800o710001040g20800060o000820g4107p2kik9u0107ugg08p4l2oa2655kag9121vh450o752kah97614kiihs0c2gis816p4kii9m3okkii860003cdg000r7d000010i45082ga1850k10a24g800o4l20827p0nii9ifo8h24bu6p4kiibv490k2g9u3gh42gbv854kiibv044gi2bvf94kig9ufs40g23v010nug8004vk2g1084h1823v81040g3vfs10o0jvfs80g13v7p0k2g9u0o4gi2bvbogl2g9u8okhi2bv654kiia6040nu0817t040g1v3sg4080v7t03gg1vcca0g5330s4702078d2kikb1';
-const BLACK = '#0c0c0c', METAL = '#4a4a4a', WHITE = '#f4f4f4', GREY = '#9a9a9a', YELLOW = '#ffff55', RED = '#ff5555', GREEN = '#55e055', AMBER = '#ffaa22';
+const BLACK = '#0c0c0c';
+// By the brightness the person chose: metal, letters, edges, needles, port, starboard, radios, tape
+const COLORS = { day: ['#4a4a4a', '#f4f4f4', '#9a9a9a', '#ffff55', '#ff5555', '#55e055', '#ffaa22', '#f2e6a0'], dusk: ['#343230', '#d8cfc0', '#75706a', '#e0d040', '#d84a4a', '#45b045', '#d08a20', '#b8ac74'],
+  night: ['#1e1412', '#c04c36', '#4a2c26', '#d08a28', '#b02a1c', '#1e7a38', '#a8661a', '#7a5a34'], bright: ['#262626', '#ffffff', '#ffffff', '#ffff55', '#ff6666', '#66ff66', '#ffd050', '#fff6c0'] };
+let METAL, WHITE, GREY, YELLOW, RED, GREEN, AMBER, TAPE;
 const R = 30; // of a dial, in dots
 const rect = (c, color, x, y, w, h) => { c.fillStyle = color; c.fillRect(Math.round(x), Math.round(y), w, h); };
 function print(c, words, x, y, color) {
@@ -128,8 +139,8 @@ const DIALS = {
     horizon: { name: () => 'HORIZON', move() {},
     still(c, x, y) {
       for (let d = 0; d < 360; d += 30) line(c, GREY, spot(x, y, R - 5, d), spot(x, y, R - 2, d));
-      for (let i = 0; i < 43; i++) rect(c, i % 42 ? '#f2e6a0' : '#c9b860', x - 21 + i, y - 4 - Math.floor(i / 8), 1, 13);
-      [...'INOP'].forEach((sign, i) => print(c, sign, x - 13 + i * 7, y - 3 - Math.floor((8 + i * 7) / 8), '#b01010'));
+      for (let i = 0; i < 43; i++) rect(c, TAPE, x - 21 + i, y - 4 - Math.floor(i / 8), 1, 13);
+      [...'INOP'].forEach((sign, i) => print(c, sign, x - 13 + i * 7, y - 3 - Math.floor((8 + i * 7) / 8), '#7a0808'));
     } },
 };
 
@@ -160,8 +171,8 @@ let shape = '', seen = '';
 // dials: [[name, x]]. more: where levers and radios start, or null
 function paint(boat, w, h, dials, lever, radio) {
   const c = still.getContext('2d'), p = panel.getContext('2d');
-  if (shape !== w + 'x' + h) {
-    shape = w + 'x' + h; seen = '';
+  if (shape !== w + mv.palette) {
+    shape = w + mv.palette; seen = '';
     still.width = panel.width = w; still.height = panel.height = h;
     plate(c, 0, 0, w, h, METAL, GREY, '#1c1c1c');
     for (const [name, x] of dials) { face(c, x, 34); DIALS[name].still(c, x, 34); }
@@ -186,6 +197,7 @@ mv.on('frame', ({ ctx, width, height, boat, photo }) => {
   ctx.lineWidth = 6;
   ctx.strokeRect(0, 0, width, height); // over the soft edge
   if (photo || !boat) return;
+  [METAL, WHITE, GREY, YELLOW, RED, GREEN, AMBER, TAPE] = COLORS[mv.palette] ?? COLORS.day;
   ctx.imageSmoothingEnabled = false;
   if (width <= 700 || height <= 500) { // a phone: two dials where there is room
     const at = mv.free({ width: 193, height: 117, near: 'left' });

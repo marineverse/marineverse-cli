@@ -11,7 +11,7 @@ export default `MarineVerse mod 1: Christmas
 /* Santa's coat: red velvet, white fur, gold buttons. "snow" and "santa" are in images.json */
 :root {
   --globe-ui-surface: #a5121bf2;
-  --globe-ui-surface-strong: #a5121b;
+  --globe-ui-surface-strong: var(--globe-ui-surface);
   --globe-ui-raised: #c4303a;
   --globe-ui-fg: #ffffff;
   --globe-ui-muted: #ffdccb;
@@ -21,33 +21,40 @@ export default `MarineVerse mod 1: Christmas
   --hud-port: #ffc0b4;
   --hud-stbd: #a8f5b8;
   --hud-radius: 14px;
+  --mod-shade: #0000;
+  --mod-lamp: 1;
+  --mod-tree: #14663a;
   --globe-ui-font: ui-rounded, "Arial Rounded MT Bold", "Trebuchet MS", sans-serif;
   --globe-ui-font-mono: var(--globe-ui-font); /* the numbers */
 }
-[data-palette="night"] [data-part]:not([data-state="expanded"]) { filter: brightness(0.75); }
+/* By candlelight. --mod-shade lies on the snow, --mod-lamp dims Santa and his cane */
+:root[data-palette="dusk"] { --globe-ui-surface: #7a0e15; --globe-ui-raised: #94262e; --globe-ui-fg: #fff0e6; --globe-ui-muted: #eebfa8; --globe-ui-border: #c09c4c; --hud-accent: #d8b050; --hud-accent-fg: #3c0608; --mod-shade: #3c060866; --mod-lamp: 0.75; --mod-tree: #0f4c2b; }
+:root[data-palette="night"] { --globe-ui-surface: #2a0709; --globe-ui-raised: #40100f; --globe-ui-fg: #cc9078; --globe-ui-muted: #a87460; --globe-ui-border: #5e4620; --hud-accent: #9c7838; --hud-accent-fg: #1c0406; --mod-shade: #1c0406c0; --mod-lamp: 0.4; --mod-tree: #0a2416; --hud-port: #d07868; --hud-stbd: #5ca070; }
+:root[data-palette="bright"] { --globe-ui-surface: #8c0a12; --globe-ui-raised: #b01c26; --globe-ui-fg: #ffffff; --globe-ui-muted: #ffffff; --globe-ui-border: #ffffff; --hud-accent: #ffe08a; --hud-accent-fg: #3c0608; }
+[data-palette="night"] [data-part="camera"] kbd { background: none; color: inherit; }
 [data-picture] { filter: brightness(0.96) saturate(1.2) contrast(1.04); }
 /* Snow lies on every box */
 [data-part="boat-card"], [data-part="races"], [data-part="camera"] > button, [data-part="photo"], [data-part="fullscreen"], [data-part="minimap"][data-state="collapsed"],
 [data-part="instruments"] > *, [data-part="helm"] > *, [data-part="motor"], [data-part="anchor"], [data-part="sails"], [data-part="panel"], [data-part^="button-"] {
-  background: var(--image-snow) top left / 64px 9px repeat-x, var(--globe-ui-surface) !important;
-  border: 1px solid #f3c969 !important;
+  background: linear-gradient(var(--mod-shade), var(--mod-shade)) top / 100% 9px no-repeat, var(--image-snow) top left / 64px 9px repeat-x, var(--globe-ui-surface) !important;
+  border: 1px solid var(--globe-ui-border) !important;
   border-radius: 14px !important;
-  color: #ffffff !important;
+  color: var(--globe-ui-fg) !important;
 }
 /* What is open is as green as the tree */
 [data-part="motor"][aria-expanded="true"], [data-part="anchor"][aria-expanded="true"], [data-part="sails"][aria-expanded="true"] {
-  background: var(--image-snow) top left / 64px 9px repeat-x, #14663a !important;
+  background: linear-gradient(var(--mod-shade), var(--mod-shade)) top / 100% 9px no-repeat, var(--image-snow) top left / 64px 9px repeat-x, var(--mod-tree) !important;
 }
-[data-part="minimap"][data-state="expanded"] { border: 3px solid #f3c969 !important; border-radius: 14px !important; }
+[data-part="minimap"][data-state="expanded"] { border: 3px solid var(--globe-ui-border) !important; border-radius: 14px !important; }
 [data-part="motor"], [data-part="anchor"], [data-part="sails"] { padding-inline: 12px 8px; gap: 8px; }
 /* The battery's line clear of the word above it, and of the round corners */
 [data-part="motor"] > span:last-child { bottom: 3px; left: 14px; right: 14px; }
 /* Santa steers, in a ring of candy cane */
 [data-part="joystick"] > div {
-  background: radial-gradient(closest-side, #14663a 83%, #0000 84%), repeating-conic-gradient(#d5202b 0 15deg, #ffffff 15deg 30deg) !important;
-  border: 1px solid #f3c969 !important;
+  background: radial-gradient(closest-side, var(--mod-tree) 83%, #0000 84%), linear-gradient(var(--mod-shade), var(--mod-shade)), repeating-conic-gradient(#d5202b 0 15deg, #ffffff 15deg 30deg) !important;
+  border: 1px solid var(--globe-ui-border) !important;
 }
-[data-part="joystick"] > div > div:last-child { background: var(--image-santa) center / 100% 100% !important; box-shadow: none !important; }
+[data-part="joystick"] > div > div:last-child { background: var(--image-santa) center / 100% 100% !important; box-shadow: none !important; filter: brightness(var(--mod-lamp)); }
 @media (max-width: 700px) { [data-part="helm"] strong + span { display: none; } }
 /* A tablet upright, a phone on its side */
 @media (min-width: 701px) and (max-width: 1000px) {
@@ -234,6 +241,8 @@ function drawPole(ctx, width, height, boat, camera) {
   write(ctx, 'North Pole ' + toPole(boat), x, y + 34, '600 13' + FONT, '#ffffff', '#5a0a0f');
 }
 
+// Paper, edge, greeting and news, by the brightness the person chose
+const TAGS = { day: ['#fffaf0', RED, RED, '#14663a'], dusk: ['#5c0c12', '#c09c4c', '#f3c969', '#fff0e6'], night: ['#2a0709', '#5e4620', '#b08a44', '#a87460'], bright: ['#ffffff', RED, '#8c0a12', '#003c1c'] };
 // The tag of a present: the sleeps left and Santa's news. A phone has the first only
 function drawTag(ctx, width, height, boat) {
   const small = width <= 700 || height <= 500;
@@ -241,14 +250,15 @@ function drawTag(ctx, width, height, boat) {
   const spot = mv.free({ width: wide, height: high, near: 'bottom' });
   if (!spot || spot.y < height * 0.45) return;
   const middle = spot.x + wide / 2;
-  ctx.fillStyle = '#fffaf0';
-  ctx.strokeStyle = RED;
+  const [paper, edge, title, words] = TAGS[mv.palette] ?? TAGS.day;
+  ctx.fillStyle = paper;
+  ctx.strokeStyle = edge;
   ctx.lineWidth = 2;
   ctx.beginPath(); ctx.roundRect(spot.x, spot.y, wide, high, small ? 17 : 12); ctx.fill(); ctx.stroke();
-  if (small) { write(ctx, greeting(), middle, spot.y + 23, '700 15' + FONT, RED); return; }
-  write(ctx, greeting(), middle, spot.y + 36, '700 26' + FONT, RED);
+  if (small) { write(ctx, greeting(), middle, spot.y + 23, '700 15' + FONT, title); return; }
+  write(ctx, greeting(), middle, spot.y + 36, '700 26' + FONT, title);
   const said = boat ? news(boat) : [''];
-  write(ctx, said[Math.floor(clock / 9) % said.length], middle, spot.y + 61, '500 13.5' + FONT, '#14663a');
+  write(ctx, said[Math.floor(clock / 9) % said.length], middle, spot.y + 61, '500 13.5' + FONT, words);
 }
 
 mv.on('frame', ({ ctx, width, height, dt, time, boat, camera, photo }) => {
@@ -257,6 +267,14 @@ mv.on('frame', ({ ctx, width, height, dt, time, boat, camera, photo }) => {
   drawSleigh(ctx, width, height, Math.min(0.6, Math.max(0.25, camera?.horizon ?? 0.35)), photo);
   drawSnow(ctx, width, height, dt, boat, camera);
   drawEdges(ctx, width, height);
+  // Eyes used to the dark: a shade over all that is drawn so far, not over the sea
+  const shade = { dusk: 0.3, night: 0.62 }[mv.palette];
+  if (shade && !photo) {
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.fillStyle = 'rgba(16, 3, 6, ' + shade + ')';
+    ctx.fillRect(0, 0, width, height);
+    ctx.globalCompositeOperation = 'source-over';
+  }
   if (!photo) { drawTag(ctx, width, height, boat); return; }
   // A photo is a Christmas card
   const size = Math.min(64, width / 11);

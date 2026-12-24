@@ -28,18 +28,55 @@ export default `MarineVerse mod 1: Frosted glass
   --hud-accent: #a8dcff;
   --hud-accent-fg: #0d2233;
   --hud-radius: 20px;
-  --hud-shadow: inset 0 1px 0 #ffffff59, 0 10px 30px #04101c40;
+  --hud-shadow: inset 0 1px 0 var(--mod-shine), 0 10px 30px #04101c40;
+  --mod-shine: #ffffff59;
+  --mod-glass: 0.72;
+}
+/* The person's brightness: softer at dusk, dark at night, strong in sunlight */
+:root[data-palette='dusk'] {
+  --globe-ui-surface: #0f1a2799;
+  --globe-ui-fg: #d5dfe8;
+  --globe-ui-muted: #b4c3d0;
+  --globe-ui-border: #ffffff33;
+  --hud-accent: #7fb0d0;
+  --mod-shine: #ffffff33;
+  --mod-glass: 0.55;
+}
+:root[data-palette='night'] {
+  --globe-ui-surface: #060507cc;
+  --globe-ui-surface-strong: #0a0708;
+  --globe-ui-fg: #c8745a;
+  --globe-ui-muted: #a3614d;
+  --globe-ui-border: #c8745a40;
+  --hud-accent: #b5644b;
+  --hud-accent-fg: #0a0708;
+  --mod-shine: #c8745a26;
+  --mod-glass: 0.3;
+}
+:root[data-palette='bright'] {
+  --globe-ui-surface: #f6faffee;
+  --globe-ui-surface-strong: #ffffff;
+  --globe-ui-fg: #07121b;
+  --globe-ui-muted: #22323f;
+  --globe-ui-border: #07121b66;
+  --hud-accent: #005c94;
+  --hud-accent-fg: #ffffff;
+  --mod-shine: #ffffff;
+  --mod-glass: 1.1;
 }
 [data-part='instruments'] > *, [data-part='boat-card'], [data-part='motor'], [data-part='anchor'], [data-part='sails'], [data-part='helm'] > *,
 [data-part='camera'] button, [data-part='photo'], [data-part='fullscreen'], [data-part='minimap'][data-state='collapsed'], [data-part='joystick'] > * {
-  backdrop-filter: blur(18px) saturate(1.6) brightness(0.72) !important;
-  box-shadow: inset 0 1px 0 #ffffff59, 0 10px 30px #04101c40 !important;
+  backdrop-filter: blur(18px) saturate(1.6) brightness(var(--mod-glass)) !important;
+  box-shadow: inset 0 1px 0 var(--mod-shine), 0 10px 30px #04101c40 !important;
 }
 [data-part='boat-card'], [data-part='camera'] button, [data-part='photo'], [data-part='fullscreen'], [data-part='minimap'] {
   border-radius: 20px !important;
 }
 [data-part] strong {
   text-shadow: 0 1px 2px #04101c66;
+}
+[data-palette='bright'] [data-part] strong {
+  text-shadow: none;
 }
 
 /* Small letters a little bigger, and the camera button as wide as a finger */
@@ -68,5 +105,8 @@ export default `MarineVerse mod 1: Frosted glass
 }
 [data-screen='phone'] [data-part='motor'] {
   padding-bottom: 6px;
+}
+[data-palette='night'] [data-part='joystick'] > * > div:last-child {
+  opacity: 0.55;
 }
 `;

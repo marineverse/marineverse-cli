@@ -46,16 +46,16 @@ export default `MarineVerse mod 1: No reading glasses
   --mod-number: 78px;
   --mod-word: 20px;
 }
-/* White on black when the sun is low, and only red at night: the eyes stay used to the dark */
+/* White on black when the sun is low, and only a soft red at night: the eyes stay used to the dark. "bright" is as by day: there is no more contrast */
 :root[data-palette="dusk"] {
   --globe-ui-surface: #000; --globe-ui-surface-strong: #000; --globe-ui-raised: #000;
-  --globe-ui-fg: #fff; --globe-ui-muted: #fff; --globe-ui-border: #fff;
-  --hud-accent: #fff; --hud-accent-fg: #000; --hud-port: #ff8a80; --hud-stbd: #5ee08a;
+  --globe-ui-fg: #ddd; --globe-ui-muted: #ddd; --globe-ui-border: #999;
+  --hud-accent: #ddd; --hud-accent-fg: #000; --hud-port: #ff8a80; --hud-stbd: #5ee08a;
 }
 :root[data-palette="night"] {
   --globe-ui-surface: #000; --globe-ui-surface-strong: #000; --globe-ui-raised: #000;
-  --globe-ui-fg: #ff5040; --globe-ui-muted: #ff5040; --globe-ui-border: #ff5040;
-  --hud-accent: #ff5040; --hud-accent-fg: #000; --hud-port: #ff5040; --hud-stbd: #ff5040;
+  --globe-ui-fg: #d8402e; --globe-ui-muted: #d8402e; --globe-ui-border: #6e2018;
+  --hud-accent: #b5362a; --hud-accent-fg: #000; --hud-port: #d8402e; --hud-stbd: #d8402e;
 }
 [data-part]:not([data-part="minimap"]), [data-part]:not([data-part="minimap"]) * { font-family: var(--globe-ui-font) !important; }
 [data-part="boat-card"], [data-part="camera"] > button, [data-part="fullscreen"], [data-part="instruments"] > *, [data-part="helm"] > *,
@@ -108,6 +108,7 @@ export default `MarineVerse mod 1: No reading glasses
 [data-part="camera"] > button span { font-size: 18px; }
 [data-part="camera"] kbd, [data-part="camera"] kbd ~ * { display: none !important; }
 [data-part="joystick"] > * > :last-child { background: var(--globe-ui-fg) !important; box-shadow: none !important; }
+[data-palette="night"] [data-part="joystick"] > * > :last-child { background: #6e2018 !important; }
 [data-part="minimap"] { border: 3px solid var(--globe-ui-border) !important; }
 /* Opened, all the words are bigger */
 [data-part="instruments"] > [data-open] > :last-child, [data-part="instruments"] > [data-open] > :last-child * { font-size: 17px; }

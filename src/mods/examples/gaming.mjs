@@ -27,14 +27,43 @@ export default `MarineVerse mod 1: Gaming
   --globe-ui-border: #7c5cff80;
   --hud-accent: #ff3d81;
   --hud-radius: 4px;
+  --mod-neon: #4df3ff;
+  --mod-edge: #7c5cff;
+}
+/* The person's brightness: softer at dusk, dark at night, strong in sunlight */
+:root[data-palette='dusk'] {
+  --globe-ui-fg: #cdd3e6;
+  --globe-ui-muted: #8c98c4;
+  --globe-ui-border: #5e48b880;
+  --hud-accent: #c43367;
+  --mod-neon: #3cb9c2;
+  --mod-edge: #5e48b8;
+}
+:root[data-palette='night'] {
+  --globe-ui-surface: #06060ced;
+  --globe-ui-surface-strong: #06060c;
+  --globe-ui-fg: #b9607c;
+  --globe-ui-muted: #8c4c68;
+  --globe-ui-border: #3a2c7080;
+  --hud-accent: #8f2a50;
+  --mod-neon: #357f86;
+  --mod-edge: #3a2c70;
+}
+:root[data-palette='bright'] {
+  --globe-ui-surface: #04060d;
+  --globe-ui-surface-strong: #04060d;
+  --globe-ui-fg: #ffffff;
+  --globe-ui-muted: #dfe5ff;
+  --globe-ui-border: #b8a6ff;
+  --hud-accent: #ff5a95;
 }
 [data-part='instruments'] > *, [data-part='motor'], [data-part='anchor'], [data-part='sails'], [data-part='helm'] > :last-child {
   clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
-  border-inline-start: 3px solid #ff3d81 !important;
+  border-inline-start: 3px solid var(--hud-accent) !important;
 }
 [data-part='boat-card'] {
   border-radius: 4px !important;
-  border-inline-start: 3px solid #ff3d81 !important;
+  border-inline-start: 3px solid var(--hud-accent) !important;
 }
 [data-part='camera'] button, [data-part='photo'], [data-part='fullscreen'], [data-part='minimap'] {
   border-radius: 4px !important;
@@ -44,12 +73,12 @@ export default `MarineVerse mod 1: Gaming
   font-weight: 900;
 }
 [data-reading='sog'] strong {
-  color: #4df3ff;
-  text-shadow: 0 0 12px #4df3ffaa;
+  color: var(--mod-neon);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--mod-neon) 60%, transparent);
 }
 [data-part='minimap'][data-state='expanded'] {
-  border: 2px solid #7c5cff;
-  box-shadow: 0 0 18px #7c5cff99 !important;
+  border: 2px solid var(--mod-edge);
+  box-shadow: 0 0 18px var(--mod-edge) !important;
 }
 /* The pink edge takes room: all of "Down 5 m" still fits */
 [data-screen='phone'] :is([data-part='motor'], [data-part='anchor'], [data-part='sails']) {
@@ -83,6 +112,9 @@ export default `MarineVerse mod 1: Gaming
 [data-screen='phone'] [data-part='motor'] {
   padding-bottom: 6px;
 }
+[data-palette='night'] [data-part='joystick'] > * > div:last-child {
+  opacity: 0.55;
+}
 
 === keys.json
 {
@@ -94,9 +126,17 @@ export default `MarineVerse mod 1: Gaming
 }
 
 === script.js
+// Speed, marks and letters, by the person's brightness
+const colours = {
+  day: ['#4df3ff', '#7c5cff', '#ffffff'],
+  dusk: ['#3cb9c2', '#5e48b8', '#cdd3e6'],
+  night: ['#357f86', '#3a2c70', '#b9607c'],
+  bright: ['#4df3ff', '#b8a6ff', '#ffffff'],
+};
 // A speedometer at the bottom, up to 12 knots. On a phone the speed is in the bar
 mv.on('frame', ({ ctx, width, height, boat, photo }) => {
   if (photo || width <= 700 || height <= 500) return;
+  const [neon, edge, letters] = colours[mv.palette];
   const speed = boat?.sog ?? boat?.stw ?? 0;
   const size = 90;
   // Where there is room for it, or nowhere
@@ -118,12 +158,12 @@ mv.on('frame', ({ ctx, width, height, boat, photo }) => {
   ctx.fill();
   arc(0, 1, 'rgba(11, 15, 30, 0.9)', 14);
   // A mark every 2 knots
-  for (let mark = 1; mark < 6; mark += 1) arc(mark / 6 - 0.005, mark / 6 + 0.005, '#7c5cff', 14);
-  ctx.shadowColor = '#4df3ff';
+  for (let mark = 1; mark < 6; mark += 1) arc(mark / 6 - 0.005, mark / 6 + 0.005, edge, 14);
+  ctx.shadowColor = neon;
   ctx.shadowBlur = 14;
-  arc(0, Math.min(1, Math.abs(speed) / 12), '#4df3ff', 8);
+  arc(0, Math.min(1, Math.abs(speed) / 12), neon, 8);
   ctx.shadowBlur = 0;
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = letters;
   ctx.textAlign = 'center';
   ctx.font = 'italic 900 36px sans-serif';
   ctx.fillText(speed.toFixed(1), x, y - 24);

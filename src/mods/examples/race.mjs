@@ -31,11 +31,32 @@ export default `MarineVerse mod 1: Race bar
   --hud-accent-fg: #050708;
   --hud-radius: 3px;
 }
+/* The person's brightness: softer at dusk, dark at night, strong in sunlight */
+:root[data-palette='dusk'] {
+  --globe-ui-fg: #d2d8dc;
+  --globe-ui-muted: #98a3aa;
+  --hud-accent: #c9a916;
+}
+:root[data-palette='night'] {
+  --globe-ui-surface: #070304f0;
+  --globe-ui-surface-strong: #070304;
+  --globe-ui-fg: #c04a3c;
+  --globe-ui-muted: #944036;
+  --globe-ui-border: #c04a3c40;
+  --hud-accent: #a87318;
+  --hud-accent-fg: #070304;
+}
+:root[data-palette='bright'] {
+  --globe-ui-surface: #000000;
+  --globe-ui-surface-strong: #000000;
+  --globe-ui-muted: #ffffff;
+  --globe-ui-border: #ffffff99;
+}
 [data-part='boat-card'], [data-part='camera'] button, [data-part='fullscreen'], [data-part='minimap'] {
   border-radius: 3px !important;
 }
 [data-part='instruments'] > * {
-  border-bottom: 3px solid #ffd60a !important;
+  border-bottom: 3px solid var(--hud-accent) !important;
 }
 [data-bar] strong {
   font-family: 'Avenir Next Condensed', 'Roboto Condensed', 'Arial Narrow', sans-serif;
@@ -43,7 +64,7 @@ export default `MarineVerse mod 1: Race bar
   line-height: 1;
 }
 [data-bar] [data-reading='sog'] strong {
-  color: #ffd60a;
+  color: var(--hud-accent);
 }
 /* All on one line, also with less room */
 @media (max-width: 1300px) {
@@ -83,6 +104,9 @@ export default `MarineVerse mod 1: Race bar
 [data-screen='phone'] [data-part='motor'] {
   padding-bottom: 6px;
 }
+[data-palette='night'] [data-part='joystick'] > * > div:last-child {
+  opacity: 0.55;
+}
 
 === keys.json
 {
@@ -93,9 +117,10 @@ export default `MarineVerse mod 1: Race bar
 
 === script.js
 // Speed made good to windward (VMG), as a tile in the bar: orange when away from the wind
+const colours = { day: ['#7fe0a0', '#ffb27f'], dusk: ['#62ad7c', '#c98a62'], night: ['#4d8a63', '#a8643c'], bright: ['#8dffb5', '#ffc299'] };
 mv.on('boat', ({ stw, twa }) => {
   if (stw === null || twa === null) return;
   const vmg = stw * Math.cos(twa * Math.PI / 180);
-  mv.tile('vmg', { label: 'VMG', value: vmg.toFixed(1), unit: 'kt', color: vmg >= 0 ? '#7fe0a0' : '#ffb27f' });
+  mv.tile('vmg', { label: 'VMG', value: vmg.toFixed(1), unit: 'kt', color: colours[mv.palette][vmg >= 0 ? 0 : 1] });
 });
 `;

@@ -31,6 +31,27 @@ export default `MarineVerse mod 1: Minimalist
   --hud-shadow: none;
   --hud-accent: #ffffff;
   --hud-accent-fg: #0e1820;
+  --mod-shade: #0b161e70;
+}
+/* The person's brightness: softer at dusk, dark at night, strong in sunlight */
+:root[data-palette='dusk'] {
+  --globe-ui-fg: #d3dade;
+  --globe-ui-muted: #d3dadecc;
+  --hud-accent: #c3ccd2;
+}
+:root[data-palette='night'] {
+  --globe-ui-surface-strong: #0a0707;
+  --globe-ui-fg: #c65a42;
+  --globe-ui-muted: #a54c39;
+  --hud-accent: #a54c39;
+  --hud-accent-fg: #0a0707;
+  --mod-shade: #050304c7;
+}
+:root[data-palette='bright'] {
+  --globe-ui-surface: #04080be6;
+  --globe-ui-surface-strong: #04080b;
+  --globe-ui-muted: #ffffff;
+  --mod-shade: #04080be6;
 }
 /* Dark around letters and icons, so they show on bright clouds too */
 [data-part] {
@@ -44,8 +65,8 @@ export default `MarineVerse mod 1: Minimalist
 }
 /* On top, where the clouds are, a soft shade without an edge */
 [data-part='instruments'] > *, [data-part='boat-card'] {
-  background: #0b161e70 !important;
-  box-shadow: 0 0 14px 8px #0b161e70 !important;
+  background: var(--mod-shade) !important;
+  box-shadow: 0 0 14px 8px var(--mod-shade) !important;
 }
 [data-part='boat-card'] {
   width: max-content !important;
@@ -62,9 +83,12 @@ export default `MarineVerse mod 1: Minimalist
   font-weight: 300;
   letter-spacing: -0.02em;
 }
+[data-palette='bright'] [data-bar] strong {
+  font-weight: 600;
+}
 /* Opened, it needs a ground to be read on */
 [data-part='instruments'] > [data-open] {
-  background: #0e1820e6 !important;
+  background: var(--globe-ui-surface-strong) !important;
 }
 [data-part='minimap'][data-state='expanded'] {
   border-radius: 16px !important;
@@ -102,5 +126,8 @@ export default `MarineVerse mod 1: Minimalist
 }
 [data-screen='phone'] [data-part='motor'] {
   padding-bottom: 6px;
+}
+[data-palette='night'] [data-part='joystick'] > * > div:last-child {
+  opacity: 0.55;
 }
 `;

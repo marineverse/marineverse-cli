@@ -32,6 +32,7 @@ import scifi from './examples/scifi.mjs';
 import storybook from './examples/storybook.mjs';
 import teletext from './examples/teletext.mjs';
 import tens from './examples/tens.mjs';
+import traveller from './examples/traveller.mjs';
 import twenties from './examples/twenties.mjs';
 import weather from './examples/weather.mjs';
 
@@ -167,6 +168,7 @@ export const MOD_EXAMPLES = [
   { id: 'teletext', group: 'looksFun', text: teletext },
   { id: 'regatta', group: 'looksFun', text: regatta },
   { id: 'pirate', group: 'looksFun', text: pirate },
+  { id: 'traveller', group: 'looksFun', text: traveller },
   { id: 'desktop2001', group: 'looksFun', text: desktop2001 },
   { id: 'commander', group: 'looksFun', text: commander },
   { id: 'bosskey', group: 'looksFun', text: bosskey },

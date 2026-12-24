@@ -32,16 +32,45 @@ export default `MarineVerse mod 1: Night bridge
   --hud-radius: 6px;
   --globe-ui-font-mono: ui-monospace, Menlo, Consolas, monospace; /* the numbers */
 }
+/* The brightness the person chose, or the sun: dusk, night, and sunlight on the screen */
+:root[data-palette="dusk"] {
+  --globe-ui-surface: #160a03eb;
+  --globe-ui-surface-strong: #160a03;
+  --globe-ui-fg: #dc9844;
+  --globe-ui-muted: #ab783d;
+  --globe-ui-border: #ffb45444;
+  --hud-accent: #d9752f;
+  --hud-accent-fg: #160a03;
+}
+:root[data-palette="night"] {
+  --globe-ui-surface: #0d0602f0;
+  --globe-ui-surface-strong: #0d0602;
+  --globe-ui-fg: #b8712c;
+  --globe-ui-muted: #8a5826;
+  --globe-ui-border: #b8712c4d;
+  --hud-accent: #a8561f;
+  --hud-accent-fg: #0d0602;
+  --hud-port: #a04030;
+  --hud-stbd: #4a7a4a;
+}
+:root[data-palette="bright"] {
+  --globe-ui-surface: #0a0400;
+  --globe-ui-surface-strong: #0a0400;
+  --globe-ui-fg: #ffdca6;
+  --globe-ui-muted: #ffc070;
+  --globe-ui-border: #ffc070;
+  --hud-accent: #ff9a4d;
+  --hud-accent-fg: #0a0400;
+}
 /* By day the picture is dimmed, as through tinted windows */
 [data-palette="day"] [data-picture] { filter: brightness(0.72) sepia(0.3); }
-[data-palette="bright"] [data-picture] { filter: brightness(0.72) sepia(0.3); }
 /* The open map, in amber on black */
 [data-part="minimap"] {
   box-shadow: none !important;
-  filter: invert(1) grayscale(1) sepia(1) saturate(3) hue-rotate(-12deg) brightness(0.85);
+  filter: invert(1) grayscale(1) sepia(1) saturate(3) hue-rotate(-12deg) brightness(calc(0.85 * var(--globe-ui-dim, 1)));
 }
 /* At night the map is dark already */
-[data-palette="night"] [data-part="minimap"] { filter: grayscale(1) sepia(1) saturate(3) hue-rotate(-12deg); }
+[data-palette="night"] [data-part="minimap"] { filter: grayscale(1) sepia(1) saturate(3) hue-rotate(-12deg) brightness(calc(0.7 * var(--globe-ui-dim, 1))); }
 [data-part="boat-card"], [data-part="camera"] > button, [data-part="photo"], [data-part="fullscreen"], [data-part="minimap"] {
   border-radius: 6px !important;
 }
@@ -61,6 +90,13 @@ export default `MarineVerse mod 1: Night bridge
 // A compass tape along the bottom, drawn on every frame. The green mark is where the wind comes from
 const names = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW' };
 const pixels = 5; // for a degree
+// For the brightness of the view: letters, ground, frame, wind, heading
+const colors = {
+  day: ['#ffb454', 'rgba(26, 13, 4, 0.9)', 'rgba(255, 180, 84, 0.35)', '#5fe08a', '#ff6b57'],
+  bright: ['#ffdca6', '#0a0400', '#ffc070', '#7dffa8', '#ff8a78'],
+  dusk: ['#dc9844', 'rgba(22, 10, 3, 0.9)', 'rgba(255, 180, 84, 0.27)', '#4db872', '#d95a48'],
+  night: ['#b8712c', 'rgba(13, 6, 2, 0.94)', 'rgba(184, 113, 44, 0.3)', '#4a7a4a', '#a04030'],
+};
 
 mv.on('frame', ({ ctx, width, height, boat }) => {
   if (!boat || boat.hdg === null) return;
@@ -74,18 +110,19 @@ mv.on('frame', ({ ctx, width, height, boat }) => {
     if (!spot) half -= 25;
   }
   if (!spot) return;
+  const [letters, ground, frame, wind, heading] = colors[mv.palette];
   const middle = spot.x + half;
   const top = spot.y + 5;
   ctx.beginPath();
   ctx.roundRect(middle - half, top, half * 2, 46, 6);
-  ctx.fillStyle = 'rgba(26, 13, 4, 0.9)';
+  ctx.fillStyle = ground;
   ctx.fill();
-  ctx.strokeStyle = 'rgba(255, 180, 84, 0.35)';
+  ctx.strokeStyle = frame;
   ctx.stroke();
   ctx.save();
   ctx.clip();
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#ffb454';
+  ctx.fillStyle = letters;
   const from = Math.floor((boat.hdg - half / pixels) / 5) * 5;
   for (let at = from; at < boat.hdg + half / pixels + 5; at += 5) {
     const x = middle + (at - boat.hdg) * pixels;
@@ -99,7 +136,7 @@ mv.on('frame', ({ ctx, width, height, boat }) => {
   ctx.globalAlpha = 1;
   if (boat.twd !== null) {
     const x = middle + ((boat.twd - boat.hdg + 540) % 360 - 180) * pixels;
-    ctx.fillStyle = '#5fe08a';
+    ctx.fillStyle = wind;
     ctx.beginPath();
     ctx.moveTo(x - 7, top + 46);
     ctx.lineTo(x + 7, top + 46);
@@ -107,7 +144,7 @@ mv.on('frame', ({ ctx, width, height, boat }) => {
     ctx.fill();
   }
   ctx.restore();
-  ctx.fillStyle = '#ff6b57';
+  ctx.fillStyle = heading;
   ctx.fillRect(middle - 1, top - 5, 2, 18);
 });
 `;

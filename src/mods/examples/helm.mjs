@@ -32,12 +32,31 @@ export default `MarineVerse mod 1: Helm display
 :root[data-palette="night"] {
   --globe-ui-surface: #0c0202f2;
   --globe-ui-surface-strong: #0c0202;
-  --globe-ui-fg: #ff4a30;
-  --globe-ui-muted: #c93a24;
+  --globe-ui-fg: #d83c26;
+  --globe-ui-muted: #a83020;
   --globe-ui-border: #4a120a;
-  --hud-accent: #ff4a30;
-  --hud-port: #ff4a30;
+  --hud-accent: #d83c26;
+  --hud-port: #d83c26;
   --hud-stbd: #a02a18;
+}
+/* Dusk: the same, softer. Bright, for sunlight on the screen: nothing grey */
+:root[data-palette="dusk"] {
+  --globe-ui-surface: #080b0ef2;
+  --globe-ui-surface-strong: #080b0e;
+  --globe-ui-fg: #c4ccd2;
+  --globe-ui-muted: #8495a1;
+  --globe-ui-border: #2c343b;
+  --hud-accent: #cc9a18;
+  --hud-accent-fg: #080b0e;
+}
+:root[data-palette="bright"] {
+  --globe-ui-surface: #000000;
+  --globe-ui-surface-strong: #000000;
+  --globe-ui-fg: #ffffff;
+  --globe-ui-muted: #e0eaf0;
+  --globe-ui-border: #8a98a4;
+  --hud-accent: #ffd040;
+  --hud-accent-fg: #000000;
 }
 /* The bar is one more display: a screen in a bezel */
 [data-part="instruments"] > * {
@@ -48,6 +67,9 @@ export default `MarineVerse mod 1: Helm display
   border-color: #141112 !important;
   box-shadow: 0 0 0 1px #2a1512 !important;
 }
+/* The map is dark at night by itself, but its marks are not */
+[data-palette="dusk"] [data-part="minimap"] { filter: brightness(calc(0.75 * var(--globe-ui-dim, 1))); }
+[data-palette="night"] [data-part="minimap"] { filter: grayscale(1) sepia(1) saturate(5) hue-rotate(-45deg) brightness(calc(0.45 * var(--globe-ui-dim, 1))); }
 [data-part="boat-card"], [data-part="camera"] > button, [data-part="photo"], [data-part="fullscreen"], [data-part="minimap"] {
   border-radius: 9px !important;
 }
@@ -91,9 +113,12 @@ const day = {
   port: '#ff3b30', starboard: '#1fd36c', apparent: '#ffc21a', true: '#62c8ff', alarm: '#ffc21a', metal: ['#4b535b', '#262b30', '#14171a'],
 };
 const night = {
-  screen: '#080101', text: '#ff4a30', label: '#b5301d', line: '#4a120a',
-  port: '#e03018', starboard: '#64180c', apparent: '#ff4a30', true: '#ff4a30', alarm: '#ff4a30', metal: ['#1c1a1a', '#121011', '#0a0909'],
+  screen: '#080101', text: '#d83c26', label: '#a83020', line: '#4a120a',
+  port: '#b82c18', starboard: '#64180c', apparent: '#d83c26', true: '#d83c26', alarm: '#d83c26', metal: ['#1c1a1a', '#121011', '#0a0909'],
 };
+const dusk = { ...day, text: '#c4ccd2', label: '#8495a1', port: '#c43630', starboard: '#1c9a54', apparent: '#cc9a18', true: '#4a98c0', alarm: '#cc9a18' };
+const bright = { ...day, screen: '#000000', label: '#e0eaf0', line: '#8a98a4' };
+const palettes = { day, dusk, night, bright };
 
 // ---- Numbers as text. Not known (null) shows as dashes ----
 const known = value => value !== null && value !== undefined;
@@ -276,7 +301,7 @@ mv.on('frame', ({ ctx, width, height, time, boat, photo }) => {
   if (photo || width <= 700 || height <= 500) return; // a phone has its bar
   const placed = place(height);
   if (!placed) return;
-  const colors = mv.palette === 'night' ? night : day;
+  const colors = palettes[mv.palette];
   const data = boat ?? {};
 
   let left = placed.x;

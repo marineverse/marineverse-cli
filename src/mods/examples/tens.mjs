@@ -27,8 +27,19 @@ export default `MarineVerse mod 1: Flat 2010s
   --hud-port: #ff7a7a;
   --hud-shadow: 0 0 #0000;
 }
+:root[data-palette="night"] {
+  --globe-ui-surface: #0a0807d9; --globe-ui-surface-strong: #0a0807f5; --globe-ui-fg: #c8946a; --globe-ui-muted: #a67850;
+  --hud-accent: #b8743c; --hud-accent-fg: #0a0807; --hud-port: #c8553f; --hud-stbd: #64803c;
+}
+:root[data-palette="dusk"] { --globe-ui-surface: #101215cc; --globe-ui-surface-strong: #101215f0; --globe-ui-fg: #dcdcdc; --globe-ui-muted: #b4b4b4; --hud-accent: #dcdcdc; }
+:root[data-palette="bright"] { --globe-ui-surface: #000; --globe-ui-surface-strong: #000; --globe-ui-muted: #fff; }
+[data-palette="bright"] [data-part] { opacity: 1 !important; }
+[data-palette="bright"] [data-part]:not([data-part="minimap"]) * { font-weight: 500 !important; }
+[data-palette="dusk"] [data-part="minimap"][data-state="expanded"] > :last-child { filter: brightness(calc(0.75 * var(--globe-ui-dim, 1))); }
+[data-palette="night"] [data-part="minimap"][data-state="expanded"] > :last-child { filter: sepia(0.6) brightness(calc(0.7 * var(--globe-ui-dim, 1))); }
 /* Pale and calm */
 [data-picture] { filter: saturate(0.8) contrast(0.95) brightness(1.06); }
+[data-palette="night"] [data-picture] { filter: saturate(0.8); }
 [data-part]:not([data-part="minimap"]), [data-part]:not([data-part="minimap"]) * {
   font-family: var(--globe-ui-font) !important;
   font-weight: 300 !important;
@@ -39,16 +50,16 @@ export default `MarineVerse mod 1: Flat 2010s
 [data-part="boat-card"], [data-part="camera"] > button, [data-part="photo"], [data-part="fullscreen"],
 [data-part="instruments"] > *, [data-part="helm"] > *, [data-part="minimap"],
 [data-part="motor"], [data-part="anchor"], [data-part="sails"] {
-  background: #16181cb8 !important;
+  background: var(--globe-ui-surface) !important;
   border: 0 !important;
   border-radius: 2px !important;
   box-shadow: none !important;
   backdrop-filter: none !important;
 }
-[data-part="instruments"] > [data-open] { background: #181a1de6 !important; }
-[data-part][aria-expanded="true"] { background: #181a1de6 !important; box-shadow: inset 3px 0 0 #fff !important; }
-[data-part="joystick"] > * { background: #16181cb8 !important; backdrop-filter: none !important; }
-[data-part="minimap"][data-state="expanded"] > :first-child * { background: #16181ccc !important; color: #fff !important; border-radius: 2px !important; }
+[data-part="instruments"] > [data-open] { background: var(--globe-ui-surface-strong) !important; }
+[data-part][aria-expanded="true"] { background: var(--globe-ui-surface-strong) !important; box-shadow: inset 3px 0 0 var(--hud-accent) !important; }
+[data-part="joystick"] > * { background: var(--globe-ui-surface) !important; backdrop-filter: none !important; }
+[data-part="minimap"][data-state="expanded"] > :first-child * { background: var(--globe-ui-surface-strong) !important; color: var(--globe-ui-fg) !important; border-radius: 2px !important; }
 /* On phones only who has the helm */
 [data-screen="phone"] [data-part="helm"] > :last-child strong + span { display: none; }
 [data-screen="phone"] [data-part="helm"] > :last-child { min-width: 136px; }
@@ -76,7 +87,7 @@ function text(ctx, words, x, y, size, color = '#fff', align = 'left', weight = 3
   ctx.fillText(words, x, y);
 }
 function block(ctx, x, y, w, h) {
-  ctx.fillStyle = '#16181c99';
+  ctx.fillStyle = { bright: '#000', dusk: '#101215cc', night: '#0a0807e6' }[mv.palette] ?? '#16181c99';
   ctx.fillRect(x, y, w, h);
 }
 const known = (value, digits) => value == null ? '–' : Math.abs(value).toFixed(digits);
@@ -85,6 +96,7 @@ const known = (value, digits) => value == null ? '–' : Math.abs(value).toFixed
 const seen = {};
 function fade(name, now, time) {
   if (seen[name]?.now !== now) seen[name] = { now, time };
+  if (mv.palette === 'bright') return 1; // the sun is on the screen
   return 1 - 0.25 * Math.min(1, Math.max(0, time - seen[name].time - 5));
 }
 
@@ -176,5 +188,15 @@ mv.on('frame', ({ ctx, width, height, dt, time, boat, camera, photo }) => {
   ctx.fillStyle = WIND;
   ctx.fillRect(side.x, side.y, 3, 40);
   text(ctx, news.words, side.x + 34 - slide * 18, side.y + 25, 15);
+});
+
+// At dusk and at night all of the above gets darker. mv.palette is what the person chose, or the sun
+const SHADE = { dusk: '#00000040', night: '#1c0a0070' };
+mv.on('frame', ({ ctx, width, height, photo }) => {
+  if (photo || !SHADE[mv.palette]) return;
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-atop'; // only where something is drawn
+  ctx.fillStyle = SHADE[mv.palette];
+  ctx.fillRect(0, 0, width, height);
 });
 `;

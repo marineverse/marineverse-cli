@@ -14,7 +14,7 @@ export default `MarineVerse mod 1: AGI era, for LLMs
 /* For a reader that gets a small screenshot: black on white, square, no pictures behind the text, no fading */
 :root {
   --globe-ui-surface: #ffffff;
-  --globe-ui-surface-strong: #ffffff;
+  --globe-ui-surface-strong: var(--globe-ui-surface);
   --globe-ui-raised: #e6e6e6;
   --globe-ui-fg: #000000;
   --globe-ui-muted: #333333;
@@ -27,18 +27,25 @@ export default `MarineVerse mod 1: AGI era, for LLMs
   --globe-ui-font: ui-monospace, Menlo, Consolas, monospace;
   --globe-ui-font-mono: var(--globe-ui-font);
 }
+/* Dark at night, but still plain letters on a plain ground */
+:root[data-palette="dusk"] { --globe-ui-surface: #c8c6c0; --globe-ui-raised: #b4b2ac; --globe-ui-fg: #000000; --globe-ui-muted: #222222; --globe-ui-border: #000000; --hud-accent: #002a99; --hud-accent-fg: #ffffff; }
+:root[data-palette="night"] { --globe-ui-surface: #000000; --globe-ui-raised: #1e1e1e; --globe-ui-fg: #c4c4c4; --globe-ui-muted: #a8a8a8; --globe-ui-border: #6a6a6a; --hud-accent: #7c9ce0; --hud-accent-fg: #000000; --hud-port: #e08078; --hud-stbd: #6cc088; }
+:root[data-palette="bright"] { --globe-ui-surface: #ffffff; --globe-ui-fg: #000000; --globe-ui-muted: #000000; --globe-ui-border: #000000; --hud-accent: #0022aa; --hud-accent-fg: #ffffff; }
+[data-palette="night"] [data-part="camera"] kbd { background: none; color: inherit; }
 [data-picture] { filter: grayscale(1) contrast(0.45) brightness(1.55); }
+[data-palette="dusk"] [data-picture] { filter: grayscale(1) contrast(0.5) brightness(1.1); }
+[data-palette="night"] [data-picture] { filter: grayscale(1) contrast(0.7) brightness(0.8); }
 [data-part="boat-card"], [data-part="races"], [data-part="camera"] > button, [data-part="photo"], [data-part="fullscreen"], [data-part="minimap"], [data-part="instruments"] > *,
 [data-part="helm"] > *, [data-part="motor"], [data-part="anchor"], [data-part="sails"], [data-part="panel"], [data-part="menu-panel"], [data-part^="button-"] {
-  border: 2px solid #000000 !important;
+  border: 2px solid var(--globe-ui-border) !important;
   border-radius: 0 !important;
   box-shadow: none !important;
 }
 [data-part="motor"] > span:last-child { bottom: 2px; }
 [data-part="motor"] > svg, [data-part="anchor"] > svg, [data-part="sails"] > svg { display: none; }
 [data-part="motor"], [data-part="anchor"], [data-part="sails"] { padding-inline: 10px; }
-[data-part="joystick"] > div { border: 2px solid #000000 !important; background: #ffffffc0 !important; }
-[data-part="joystick"] > div > div:last-child { background: #0033cc !important; box-shadow: none !important; }
+[data-part="joystick"] > div { border: 2px solid var(--globe-ui-border) !important; background: var(--globe-ui-surface) !important; }
+[data-part="joystick"] > div > div:last-child { background: var(--hud-accent) !important; box-shadow: none !important; }
 @media (max-width: 700px) { [data-part="helm"] strong + span { display: none; } }
 @media (min-width: 701px) and (max-width: 1000px) {
   [data-part="menu"] { border: 0 !important; }
@@ -50,6 +57,9 @@ export default `MarineVerse mod 1: AGI era, for LLMs
 // change (a screenshot can't show that), where to click, and the page's own commands, which are better than clicking.
 // People may enjoy it too. Ask your favourite model to have a look at the screen.
 const FONT = 'px ui-monospace, Menlo, Consolas, monospace';
+// Ground, letters, titles, name tags and their letters, by the brightness the person chose
+const COLORS = { day: ['#ffffffee', '#000000', '#0033cc', '#ffe600', '#000000'], dusk: ['#c8c6c0f4', '#000000', '#002a99', '#c8b000', '#000000'], night: ['#000000f4', '#c4c4c4', '#7c9ce0', '#2a2400', '#d8c040'], bright: ['#ffffff', '#000000', '#0022aa', '#ffe600', '#000000'] };
+let PAPER, INK, TITLE, TAG, NAME;
 const known = Number.isFinite;
 const num = (value, digits = 0) => (known(value) ? Number(value.toFixed(digits)) : null);
 const say = value => JSON.stringify(value).replaceAll('"', '').replaceAll(',', ', ').replaceAll(':', ': '); // short, as YAML
@@ -128,7 +138,7 @@ function write(ctx, lines, x, y, wide, bottom, size) {
     if (y > bottom) return;
     const title = line.startsWith('#');
     ctx.font = (title ? '700 ' : '500 ') + size + FONT;
-    ctx.fillStyle = title ? '#0033cc' : '#000000';
+    ctx.fillStyle = title ? TITLE : INK;
     ctx.fillText(line, x, y, wide);
     y += size * 1.42;
   }
@@ -142,15 +152,16 @@ function drawNames(ctx, width) {
     const label = id + ' @' + Math.round(left + wide / 2) + ',' + Math.round(top + high / 2);
     const long = ctx.measureText(label).width + 8;
     const [x, y] = top < 90 ? [Math.min(left, width - long), top + high + 1] : id === 'helm' ? [left, top - 16] : [left - long - 2, top + high / 2 - 8];
-    ctx.fillStyle = '#ffe600';
+    ctx.fillStyle = TAG;
     ctx.fillRect(x, y, long, 15);
-    ctx.fillStyle = '#000000';
+    ctx.fillStyle = NAME;
     ctx.fillText(label, x + 4, y + 11);
   }
 }
 
 mv.on('frame', ({ ctx, width, height, boat, photo }) => {
   if (photo || !boat || !mv.parts['boat-card']) return;
+  [PAPER, INK, TITLE, TAG, NAME] = COLORS[mv.palette] ?? COLORS.day;
   const narrow = width <= 700;
   const small = narrow || height <= 500;
   const boxes = Object.entries(mv.parts).filter(([id, box]) => id !== 'boat' && box.width);
@@ -167,9 +178,9 @@ mv.on('frame', ({ ctx, width, height, boat, photo }) => {
   const high = Math.min(bottom - top, Math.max(...columns.map(lines => lines.length)) * size * 1.42 + 16);
   if (!small) drawNames(ctx, width);
   const left = 10;
-  ctx.fillStyle = '#ffffffee';
+  ctx.fillStyle = PAPER;
   ctx.fillRect(left, top, right - left, high);
-  ctx.strokeStyle = '#000000';
+  ctx.strokeStyle = INK;
   ctx.lineWidth = 2;
   ctx.strokeRect(left, top, right - left, high);
   columns.forEach((lines, i) => write(ctx, lines, left + 10 + i * wide / 2, top + size * 1.5, wide / columns.length - (columns.length - 1) * 10, top + high - 3, size));

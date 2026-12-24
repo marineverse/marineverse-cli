@@ -65,8 +65,17 @@ export function freeSpot({ width, height, near = 'bottom' }, room, taken) {
   return best && { left: best.left, top: best.top };
 }
 
-// Older Safari doesn't tell
-export const zoomOf = element => element.currentCSSZoom ?? (element.offsetWidth ? element.getBoundingClientRect().width / element.offsetWidth : 1);
+// Whether a mod's CSS has made this unseen, or stretched it over much of the view, so that somebody would touch it without wanting to
+export function isDisguised(element, frame) {
+  const room = roomOf(frame);
+  const { width, height } = element.getBoundingClientRect();
+  let seen = 1;
+  for (let one = element; one && one !== frame; one = one.parentElement) seen *= Number(getComputedStyle(one).opacity);
+  return seen < 0.15 || (width > room.width / 2 && height > room.height / 2);
+}
+
+// Where the browser can't tell nothing is zoomed (data-mod-unzoomed, ModLayer)
+export const zoomOf = element => element.currentCSSZoom ?? 1;
 export const roomOf = (frame) => (frame.querySelector('[data-picture]') ?? frame).getBoundingClientRect();
 // A part can be two elements (the boat card and its details): the first that shows
 export const elementOf = (frame, id) => [...frame.querySelectorAll(`[data-part="${id}"]`)].find(element => element.getBoundingClientRect().width > 0) ?? null;

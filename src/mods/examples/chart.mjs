@@ -32,17 +32,21 @@ export default `MarineVerse mod 1: Paper chart
 }
 /* At night, by the red lamp */
 :root[data-palette="night"] {
-  --globe-ui-surface: #35100b;
-  --globe-ui-surface-strong: #35100b;
-  --globe-ui-fg: #ff9d84;
-  --globe-ui-muted: #d06f58;
-  --globe-ui-border: #a34a36;
-  --hud-accent: #ff7a8c;
+  --globe-ui-surface: #220a07;
+  --globe-ui-surface-strong: #220a07;
+  --globe-ui-fg: #e07d66;
+  --globe-ui-muted: #b05a46;
+  --globe-ui-border: #7a3526;
+  --hud-accent: #e0606f;
   --hud-accent-fg: #35100b;
   --hud-port: #ff7a66;
   --hud-stbd: #ffb08c;
 }
+/* Dusk: greyer paper. Bright sun: black on white */
+:root[data-palette="dusk"] { --globe-ui-surface: #c6bda3; --globe-ui-surface-strong: #c6bda3; --globe-ui-raised: #b5ab8f; --globe-ui-muted: #433d32; --hud-accent: #861556; }
+:root[data-palette="bright"] { --globe-ui-surface: #ffffff; --globe-ui-surface-strong: #ffffff; --globe-ui-fg: #000000; --globe-ui-muted: #000000; --hud-accent: #8a0f5a; }
 [data-picture] { filter: saturate(0.7) brightness(1.15) contrast(0.92); }
+[data-palette="night"] [data-picture] { filter: saturate(0.7); }
 [data-part], [data-bar] strong { font-family: "Gill Sans", "Gill Sans MT", Optima, Candara, sans-serif !important; }
 /* Every box has the double line of a chart's title */
 [data-part="boat-card"], [data-part="races"], [data-part="camera"] > button, [data-part="photo"], [data-part="fullscreen"], [data-part="minimap"],
@@ -60,6 +64,7 @@ export default `MarineVerse mod 1: Paper chart
 [data-part="joystick"] > div {
   background: radial-gradient(closest-side, #0000 63%, var(--hud-accent) 64% 66%, #0000 67%), var(--globe-ui-surface) !important;
 }
+[data-palette="night"] [data-part="joystick"] { filter: brightness(calc(0.6 * var(--globe-ui-dim, 1))); }
 [data-part="joystick"] > div > div:last-child { background: radial-gradient(closest-side, #222 24%, #e3bd8a 28% 66%, #c23a28 70%) !important; }
 @media (max-width: 700px) { [data-part="helm"] strong + span { display: none; } }
 @media (min-width: 701px) and (max-width: 1000px) {
@@ -75,7 +80,9 @@ export default `MarineVerse mod 1: Paper chart
 // a logbook: a line every half hour, when the anchor or the motor is used, and when you press L.
 
 const day = { paper: '#f7f0da', ink: '#1c1b19', magenta: '#a3216f', pencil: '#3d4149', blue: '#1f5fa8', line: '#8fb3c0' };
-const night = { paper: '#35100b', ink: '#ff9d84', magenta: '#ff7a8c', pencil: '#ffb49f', blue: '#ffd9a0', line: '#6b2a1e' };
+const dusk = { ...day, paper: '#c6bda3', magenta: '#861556', line: '#7d979f' };
+const bright = { ...day, paper: '#ffffff', ink: '#000000', magenta: '#8a0f5a', pencil: '#000000', blue: '#003c8a' };
+const night = { paper: '#220a07', ink: '#b85a45', magenta: '#d05a68', pencil: '#e08a74', blue: '#d9a860', line: '#4a1c13' };
 const PRINT = '12px "Gill Sans", "Gill Sans MT", Optima, Candara, sans-serif';
 const HAND = '600 14px "Bradley Hand", "Segoe Print", "Ink Free", Noteworthy, cursive';
 let color = day;
@@ -270,7 +277,7 @@ function drawEdge(ctx, width, height, boat, small) {
 
 mv.on('frame', ({ ctx, width, height, boat, photo }) => {
   if (!boat || !known(boat.lat)) return;
-  color = mv.palette === 'night' ? night : day;
+  color = { night, dusk, bright }[mv.palette] ?? day;
   const small = width <= 700 || height <= 500;
   drawEdge(ctx, width, height, boat, small);
   if (photo) return;

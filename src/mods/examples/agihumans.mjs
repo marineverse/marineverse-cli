@@ -14,7 +14,7 @@ export default `MarineVerse mod 1: AGI era, for humans
 /* Everything is taken care of. White glass, round and quiet */
 :root {
   --globe-ui-surface: #ffffffe0;
-  --globe-ui-surface-strong: #fdfcff;
+  --globe-ui-surface-strong: var(--globe-ui-surface);
   --globe-ui-raised: #ece8fb;
   --globe-ui-fg: #2b2740;
   --globe-ui-muted: #5d5878;
@@ -27,10 +27,14 @@ export default `MarineVerse mod 1: AGI era, for humans
   --hud-shadow: 0 6px 30px #4b3f9133;
   --globe-ui-font: ui-rounded, "SF Pro Rounded", "Segoe UI", system-ui, sans-serif;
   --globe-ui-font-mono: var(--globe-ui-font);
+  --mod-pearl: radial-gradient(circle at 35% 30%, #ffffff, #cabffb 55%, #8f7bf0);
 }
+/* Smoked glass when it gets dark. script.js has the same colours */
+:root[data-palette="dusk"] { --globe-ui-surface: #433c62f0; --globe-ui-raised: #554d7a; --globe-ui-fg: #efeaff; --globe-ui-muted: #c4bbe2; --globe-ui-border: #6a6090; --hud-accent: #a594f5; --hud-accent-fg: #16122a; --mod-pearl: radial-gradient(circle at 35% 30%, #d8d0ff, #8f80cc 55%, #6250b8); }
+:root[data-palette="night"] { --globe-ui-surface: #14111fee; --globe-ui-raised: #241f38; --globe-ui-fg: #a79ccc; --globe-ui-muted: #8c82b0; --globe-ui-border: #332c50; --hud-accent: #6f5fb4; --hud-accent-fg: #0a0812; --hud-port: #c05a70; --hud-stbd: #4f9a78; --mod-pearl: radial-gradient(circle at 35% 30%, #6a5fa0, #40376e 55%, #2a2350); }
+:root[data-palette="bright"] { --globe-ui-surface: #ffffff; --globe-ui-fg: #000000; --globe-ui-muted: #2b2740; --globe-ui-border: #6a54d8; --hud-accent: #3a22b0; --hud-accent-fg: #ffffff; }
 [data-picture] { filter: brightness(1.32) saturate(0.8) contrast(0.8); }
-[data-palette="night"] [data-picture] { filter: brightness(1.05) saturate(0.8); }
-[data-palette="night"] [data-part] { filter: brightness(0.75); }
+[data-palette="dusk"] [data-picture], [data-palette="night"] [data-picture] { filter: saturate(0.8); }
 [data-part="boat-card"], [data-part="races"], [data-part="photo"], [data-part="fullscreen"], [data-part="minimap"], [data-part="instruments"] > *,
 [data-part="helm"] > *, [data-part="motor"], [data-part="anchor"], [data-part="sails"], [data-part="panel"], [data-part^="button-"] {
   border-radius: 26px !important;
@@ -42,10 +46,11 @@ export default `MarineVerse mod 1: AGI era, for humans
   [data-part="motor"]:not(:hover, [aria-expanded="true"]), [data-part="anchor"]:not(:hover, [aria-expanded="true"]), [data-part="sails"]:not(:hover, [aria-expanded="true"]),
   [data-part="helm"]:not(:hover), [data-part="joystick"]:not(:hover) { opacity: 0.85; }
 }
+[data-palette="bright"] [data-part] { opacity: 1 !important; }
 [data-part="motor"] > span:last-child { bottom: 3px; left: 22px; right: 22px; }
 [data-part="motor"] > svg:last-of-type, [data-part="anchor"] > svg:last-of-type, [data-part="sails"] > svg:last-of-type { display: none; }
-[data-part="joystick"] > div { background: #ffffff8a !important; border-color: #ffffff !important; }
-[data-part="joystick"] > div > div:last-child { background: radial-gradient(circle at 35% 30%, #ffffff, #cabffb 55%, #8f7bf0) !important; }
+[data-part="joystick"] > div { background: var(--globe-ui-surface) !important; border-color: var(--globe-ui-border) !important; }
+[data-part="joystick"] > div > div:last-child { background: var(--mod-pearl) !important; }
 [data-part="menu"] { border: 0 !important; }
 @media (max-width: 700px) { [data-part="helm"] strong + span { display: none; } }
 
@@ -116,11 +121,14 @@ mv.on('view', ({ width, height }) => {
 });
 
 // ---- Drawing ----
+// Glass, letters and how bright the mind is, by the brightness the person chose
+const LOOKS = { day: ['#ffffffe0', '#2b2740', 1], dusk: ['#433c62f0', '#efeaff', 0.8], night: ['#14111fee', '#a79ccc', 0.25], bright: ['#ffffff', '#000000', 1] };
 // The mind: a pearl that breathes, faster in strong wind
 const COLORS = [['#b9a8ff', 0], ['#8fd3ff', 2.1], ['#ffb8de', 4.2]];
-function drawMind(ctx, x, y, radius, wind) {
+function drawMind(ctx, x, y, radius, wind, light) {
   const breath = 1 + Math.sin(clock * (0.8 + Math.min(wind ?? 0, 40) / 30)) * 0.06;
   ctx.save();
+  ctx.globalAlpha = light;
   ctx.translate(x, y);
   ctx.scale(breath, breath);
   ctx.fillStyle = '#ffffff30';
@@ -165,13 +173,14 @@ mv.on('frame', ({ ctx, width, height, time, boat, photo }) => {
   }
   if (!spot) return;
   const upright = wide < 200;
-  ctx.fillStyle = '#ffffffe0';
+  const [glass, ink, light] = LOOKS[mv.palette] ?? LOOKS.day;
+  ctx.fillStyle = glass;
   ctx.beginPath(); ctx.roundRect(spot.x, spot.y, wide, high, upright ? 26 : high / 2); ctx.fill();
-  if (upright) drawMind(ctx, spot.x + 28, spot.y + 26, 12, boat.tws); else drawMind(ctx, spot.x + high / 2, spot.y + high / 2, high * 0.27, boat.tws);
+  if (upright) drawMind(ctx, spot.x + 28, spot.y + 26, 12, boat.tws, light); else drawMind(ctx, spot.x + high / 2, spot.y + high / 2, high * 0.27, boat.tws, light);
   // A thought comes and goes softly
   const part = (clock % SECONDS) / SECONDS;
   ctx.globalAlpha = talking ? 1 : Math.min(1, part * 9, (1 - part) * 9);
-  ctx.fillStyle = '#2b2740';
+  ctx.fillStyle = ink;
   ctx.font = '500 ' + size + FONT;
   ctx.textBaseline = 'middle';
   const lines = linesOf(ctx, text, upright ? wide - 28 : wide - high - 26);

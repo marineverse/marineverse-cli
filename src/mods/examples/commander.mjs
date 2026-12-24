@@ -38,14 +38,38 @@ export default `MarineVerse mod 1: Blue commander
   --globe-ui-font: ui-monospace, Menlo, Consolas, "Courier New", monospace;
   --globe-ui-font-mono: var(--globe-ui-font); /* the numbers */
 }
+/* The brightness the person chose, or the sun: dusk, night, and sunlight on the screen */
+:root[data-palette="dusk"] {
+  --globe-ui-surface: #00007ceb;
+  --globe-ui-surface-strong: #00007c;
+  --globe-ui-fg: #d0d0d0;
+  --globe-ui-muted: #3cc0c0;
+  --globe-ui-border: #3cc0c0;
+  --hud-accent: #d0d040;
+  --hud-accent-fg: #000000;
+}
 :root[data-palette="night"] {
-  --globe-ui-surface: #000054eb;
-  --globe-ui-surface-strong: #000054;
-  --globe-ui-fg: #c0c0c0;
-  --globe-ui-muted: #00a8a8;
-  --globe-ui-border: #00a8a8;
+  --globe-ui-surface: #000038f0;
+  --globe-ui-surface-strong: #000038;
+  --globe-ui-fg: #8f98a8;
+  --globe-ui-muted: #007c7c;
+  --globe-ui-border: #006060;
+  --hud-accent: #8f8f20;
+  --hud-accent-fg: #000000;
+  --hud-port: #a04848;
+  --hud-stbd: #2f8f2f;
+}
+:root[data-palette="bright"] {
+  --globe-ui-surface: #000078;
+  --globe-ui-surface-strong: #000078;
+  --globe-ui-fg: #ffffff;
+  --globe-ui-muted: #a8ffff;
+  --globe-ui-border: #a8ffff;
+  --hud-accent: #ffff55;
+  --hud-accent-fg: #000000;
 }
 [data-picture] { filter: contrast(1.1) saturate(1.5) brightness(1.15); }
+[data-palette="night"] [data-picture] { filter: saturate(1.3); }
 
 /* Every box has a double line around it */
 [data-part="boat-card"], [data-part="camera"] > button, [data-part="photo"], [data-part="fullscreen"],
@@ -57,20 +81,23 @@ export default `MarineVerse mod 1: Blue commander
 }
 [data-part="motor"], [data-part="anchor"], [data-part="sails"] { padding: 0 9px; }
 /* What is open is yellow */
-[data-part][aria-expanded="true"], [data-part="instruments"] > [data-open] { border-color: #ffff55 !important; }
-[data-part][aria-expanded="true"] { color: #ffff55; }
+[data-part][aria-expanded="true"], [data-part="instruments"] > [data-open] { border-color: var(--hud-accent) !important; }
+[data-part][aria-expanded="true"] { color: var(--hud-accent); }
 /* A square stick */
 [data-part="joystick"] > div { background: var(--globe-ui-surface) !important; }
-[data-part="joystick"] > div > div:last-child { border-radius: 0; background: #55ffff; }
+[data-part="joystick"] > div > div:last-child { border-radius: 0; background: var(--globe-ui-muted); }
 /* The open map, in the same blue */
 [data-part="minimap"][data-state="expanded"] {
   border-color: #484848 !important;
-  filter: invert(1) grayscale(1) contrast(0.75) sepia(1) hue-rotate(190deg) saturate(7);
+  filter: invert(1) grayscale(1) contrast(0.75) sepia(1) hue-rotate(190deg) saturate(7) brightness(var(--globe-ui-dim, 1));
+}
+[data-palette="dusk"] [data-part="minimap"][data-state="expanded"] {
+  filter: invert(1) grayscale(1) contrast(0.75) sepia(1) hue-rotate(190deg) saturate(7) brightness(calc(0.75 * var(--globe-ui-dim, 1)));
 }
 /* At night the map is dark already */
 [data-palette="night"] [data-part="minimap"][data-state="expanded"] {
-  border-color: #909090 !important;
-  filter: grayscale(1) sepia(1) hue-rotate(190deg) saturate(5);
+  border-color: #585858 !important;
+  filter: grayscale(1) sepia(1) hue-rotate(190deg) saturate(5) brightness(calc(0.6 * var(--globe-ui-dim, 1)));
 }
 /* Without the little arrows "Down 25 m" fits */
 [data-part="motor"] > svg:last-of-type, [data-part="anchor"] > svg:last-of-type, [data-part="sails"] > svg:last-of-type { display: none; }
@@ -108,6 +135,14 @@ export default `MarineVerse mod 1: Blue commander
 // An old text screen: lines over the picture, a list of the boats nearby, and the keys at the bottom
 const FONT = '14px ui-monospace, Menlo, Consolas, "Courier New", monospace';
 
+// For the brightness of the view: lines and names, ground, what is chosen, numbers, keys
+const palettes = {
+  day: { cyan: '#55ffff', ground: 'rgba(0, 0, 168, 0.92)', yellow: '#ffff55', white: '#ffffff', grey: '#a8a8a8', off: '#808080' },
+  bright: { cyan: '#a8ffff', ground: '#000078', yellow: '#ffff55', white: '#ffffff', grey: '#d8d8d8', off: '#909090' },
+  dusk: { cyan: '#3cc0c0', ground: 'rgba(0, 0, 124, 0.92)', yellow: '#d0d040', white: '#d0d0d0', grey: '#808080', off: '#606060' },
+  night: { cyan: '#007c7c', ground: 'rgba(0, 0, 56, 0.94)', yellow: '#8f8f20', white: '#8f98a8', grey: '#60606a', off: '#34343a' },
+};
+
 // What keys.json does, with a short name. mode: the camera it chooses. crew: only for those who sail the boat
 const keys = [
   { name: 'Follow', mode: 'follow' },
@@ -121,23 +156,23 @@ const keys = [
   { name: 'Full' },
 ];
 
-function drawKeys(ctx, width, height, camera) {
+function drawKeys(ctx, width, height, camera, { white, grey, off, yellow }) {
   const top = height - 24;
   const each = width / keys.length;
   ctx.fillStyle = '#000000';
   ctx.fillRect(0, top, width, 24);
   keys.forEach(({ name, mode, crew }, i) => {
     const x = i * each;
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = white;
     ctx.fillText(i + 1, x + 6, top + 17);
-    ctx.fillStyle = '#a8a8a8';
+    ctx.fillStyle = grey;
     ctx.fillRect(x + 18, top + 2, each - 22, 20);
     // The crew has the joystick
-    ctx.fillStyle = !crew || mv.parts.joystick ? '#000000' : '#808080';
+    ctx.fillStyle = !crew || mv.parts.joystick ? '#000000' : off;
     if (mode && camera && camera.mode === mode) {
       // The camera in use
       ctx.fillRect(x + 18, top + 2, each - 22, 20);
-      ctx.fillStyle = '#ffff55';
+      ctx.fillStyle = yellow;
     }
     ctx.fillText(name, x + 24, top + 17);
   });
@@ -153,7 +188,7 @@ function nearest(boat) {
   }).sort((a, b) => a.nm - b.nm);
 }
 
-function drawList(ctx, boats) {
+function drawList(ctx, boats, { cyan, ground, yellow }) {
   const width = 300;
   const row = 19;
   const rows = Math.min(8, boats.length);
@@ -161,9 +196,7 @@ function drawList(ctx, boats) {
   const spot = mv.free(size);
   if (!spot || spot.x > 40) return;
   const { x, y } = spot;
-  const night = mv.palette === 'night';
-  const cyan = night ? '#00a8a8' : '#55ffff';
-  ctx.fillStyle = night ? 'rgba(0, 0, 84, 0.92)' : 'rgba(0, 0, 168, 0.92)';
+  ctx.fillStyle = ground;
   ctx.fillRect(x, y, width, size.height);
   // The double frame, and the lines between the columns
   ctx.strokeStyle = cyan;
@@ -180,7 +213,7 @@ function drawList(ctx, boats) {
     ctx.fillText(bearing, x + 222, line);
     ctx.fillText(nm, x + 286, line);
   };
-  ctx.fillStyle = '#ffff55';
+  ctx.fillStyle = yellow;
   write('Name', 'Brg', 'nm', 0);
   boats.slice(0, rows).forEach(({ name, bearing, nm }, i) => {
     // The nearest is the chosen line: black on cyan
@@ -197,7 +230,8 @@ mv.on('frame', ({ ctx, width, height, boat, camera, photo }) => {
   for (let y = 0; y < height; y += 3) ctx.fillRect(0, y, width, 1);
   if (photo || width <= 700 || height <= 500) return; // no room on a phone
   ctx.font = FONT;
-  drawKeys(ctx, width, height, camera);
-  if (width >= 1100 && boat && boat.lat !== null && mv.nearby.length) drawList(ctx, nearest(boat));
+  const colors = palettes[mv.palette];
+  drawKeys(ctx, width, height, camera, colors);
+  if (width >= 1100 && boat && boat.lat !== null && mv.nearby.length) drawList(ctx, nearest(boat), colors);
 });
 `;

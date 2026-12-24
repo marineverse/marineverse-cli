@@ -36,6 +36,7 @@ export default `MarineVerse mod 1: Radar
   --globe-ui-muted: #2f8a4e;
   --hud-accent: #45b36a;
 }
+:root[data-palette="bright"] { --globe-ui-surface: #000000; --globe-ui-fg: #d6ffe2; --globe-ui-muted: #9dffbb; --globe-ui-border: #4dff88; }
 [data-picture] { filter: saturate(0.55) brightness(0.72) contrast(1.1); }
 [data-part]:not([data-part="minimap"]), [data-part]:not([data-part="minimap"]) * {
   font-family: ui-monospace, Menlo, Consolas, "Courier New", monospace !important;
@@ -55,7 +56,8 @@ export default `MarineVerse mod 1: Radar
   border: 1px solid var(--hud-accent) !important;
 }
 [data-part="joystick"] > div > div:last-child { background: radial-gradient(var(--globe-ui-fg), #1f8a48) !important; }
-[data-part="minimap"][data-state="expanded"] { filter: invert(1) grayscale(1) sepia(1) hue-rotate(75deg) saturate(3); }
+[data-part="minimap"][data-state="expanded"] { filter: invert(1) grayscale(1) sepia(1) hue-rotate(75deg) saturate(3) brightness(var(--globe-ui-dim, 1)); }
+[data-palette="night"] [data-part="minimap"][data-state="expanded"] { filter: brightness(var(--globe-ui-dim, 1)); }
 [data-part="motor"], [data-part="anchor"], [data-part="sails"] { padding-inline: 9px; gap: 7px; }
 /* The battery's line clear of the word above it */
 [data-part="motor"] > span:last-child { bottom: 2px; }
@@ -119,6 +121,7 @@ mv.on('up', () => { headUp = !headUp; showButtons(); });
 // ---- Drawing. The middle of the screen is 0, 0 ----
 const day = { glow: '77, 255, 136', text: '#8dffb0', dim: '#4fc97a', mark: '#ffe066' };
 const night = { glow: '69, 179, 106', text: '#45b36a', dim: '#2f8a4e', mark: '#a8a850' };
+const bright = { glow: '120, 255, 165', text: '#d6ffe2', dim: '#9dffbb', mark: '#ffee90' };
 let color = day;
 const glow = strength => 'rgba(' + color.glow + ', ' + strength + ')';
 
@@ -296,7 +299,7 @@ mv.on('frame', ({ ctx, width, height, time, boat, photo }) => {
     if (spot) break;
   }
   if (!spot) return;
-  color = mv.palette === 'night' ? night : day;
+  color = { night, bright }[mv.palette] ?? day;
   const boats = echoes(boat);
   const { x, y } = spot;
   // By itself the range is such that the three nearest boats are on the screen

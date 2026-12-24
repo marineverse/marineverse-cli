@@ -18,15 +18,27 @@ export default `MarineVerse mod 1: Arcade 80s
   --globe-ui-surface: #000;
   --globe-ui-surface-strong: #000;
   --globe-ui-fg: #fff;
-  --globe-ui-muted: #3fe0ff;
-  --globe-ui-border: #3fe0ff;
+  --globe-ui-muted: var(--mod-line);
+  --globe-ui-border: var(--mod-line);
   --hud-accent: #ffe14d;
   --hud-accent-fg: #000;
   --hud-radius: 0px;
   --globe-ui-font: Monaco, "Lucida Console", "Courier New", monospace;
   --hud-port: #ff4d6d;
   --hud-stbd: #5dff6b;
-  --hud-shadow: 0 0 0 2px #3fe0ff; /* the edge of the opened panels */
+  --mod-line: #3fe0ff;
+  --mod-red: #ff4d6d;
+  --mod-green: #5dff6b;
+  --hud-shadow: 0 0 0 2px var(--mod-line); /* the edge of the opened panels */
+}
+/* Night: an amber screen */
+:root[data-palette="night"] {
+  --globe-ui-fg: #c98a3c; --mod-line: #94601f; --mod-red: #7a2a1c; --mod-green: #6b5a1c;
+  --hud-accent: #cc8014; --hud-port: #c8503c; --hud-stbd: #6f8030;
+}
+:root[data-palette="dusk"] {
+  --globe-ui-fg: #d6dadc; --mod-line: #2f9fb6; --mod-red: #b83c52; --mod-green: #45b050;
+  --hud-accent: #ccb43e; --hud-port: #e0566c; --hud-stbd: #45b050;
 }
 /* Few, strong colours */
 [data-picture] { filter: saturate(1.9) contrast(1.35) brightness(0.85); }
@@ -39,22 +51,23 @@ export default `MarineVerse mod 1: Arcade 80s
 [data-part="instruments"] > *, [data-part="helm"] > *, [data-part="minimap"], [data-part="joystick"] > *,
 [data-part="motor"], [data-part="anchor"], [data-part="sails"] {
   background: #000 !important;
-  border: 3px solid #3fe0ff !important;
+  border: 3px solid var(--mod-line) !important;
   box-shadow: none !important;
 }
-[data-part="instruments"] > * { border-color: #ff4d6d !important; }
-[data-part="minimap"] { border-color: #5dff6b !important; }
-[data-part][aria-expanded="true"] { border-color: #ffe14d !important; }
-[data-bar] strong { color: #ffe14d; }
-[data-part="joystick"] > * > :last-child { background: #ffe14d !important; box-shadow: none !important; }
+[data-part="instruments"] > * { border-color: var(--mod-red) !important; }
+[data-part="minimap"] { border-color: var(--mod-green) !important; }
+[data-part][aria-expanded="true"] { border-color: var(--hud-accent) !important; }
+[data-bar] strong { color: var(--hud-accent); }
+[data-part="joystick"] > * > :last-child { background: var(--hud-accent) !important; box-shadow: none !important; }
 /* The open map in the colours of a dark screen, and its two buttons */
 [data-part="minimap"][data-state="expanded"] > :last-child { filter: invert(1) hue-rotate(180deg) saturate(1.6); }
-[data-part="minimap"][data-state="expanded"] > :first-child * { background: #000 !important; color: #fff !important; }
+[data-palette="night"] [data-part="minimap"][data-state="expanded"] > :last-child { filter: brightness(calc(0.7 * var(--globe-ui-dim, 1))) sepia(0.6); }
+[data-part="minimap"][data-state="expanded"] > :first-child * { background: #000 !important; color: var(--globe-ui-fg) !important; }
 /* Room for "Down 25 m" */
 [data-part="motor"], [data-part="anchor"], [data-part="sails"] { gap: 6px !important; padding: 0 8px !important; font-size: 12px !important; }
 [data-part="anchor"] > span { margin: 0 !important; }
 [data-bar] span, [data-part="boat-card"] small, [data-part="boat-card"] strong ~ span { font-size: 11px !important; }
-[data-part="camera"] button * { background: none !important; color: #fff !important; }
+[data-part="camera"] button * { background: none !important; color: var(--globe-ui-fg) !important; }
 /* Phones: only who has the helm */
 [data-screen="phone"] [data-part="helm"] > :last-child strong + span { display: none; }
 [data-screen="phone"] [data-part="helm"] > :last-child { gap: 6px; padding: 4px 8px !important; font-size: 12px !important; }
@@ -176,5 +189,15 @@ mv.on('frame', ({ ctx, width, height, time, boat, camera, photo }) => {
   const warning = boat.motor?.battery < 20 ? 'LOW BATTERY!' : boat.anchor?.depth ? 'ANCHOR DOWN' : Math.abs(boat.twa ?? 90) < 30 ? 'INTO THE WIND!' : '';
   const under = mv.free({ width: 260, height: 21, near: 'bottom' });
   if (warning && blink && under) write(ctx, warning, under.x + 130, Math.min(under.y, height * 0.72), 3, '#ffe14d', 0.5);
+});
+
+// At dusk and at night all of the above gets darker. mv.palette is what the person chose, or the sun
+const SHADE = { dusk: '#00000050', night: '#1c0a008c' };
+mv.on('frame', ({ ctx, width, height, photo }) => {
+  if (photo || !SHADE[mv.palette]) return;
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-atop'; // only where something is drawn
+  ctx.fillStyle = SHADE[mv.palette];
+  ctx.fillRect(0, 0, width, height);
 });
 `;

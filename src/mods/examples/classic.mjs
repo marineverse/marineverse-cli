@@ -28,11 +28,45 @@ export default `MarineVerse mod 1: Classic
   --hud-accent: #e0b050;
   --hud-accent-fg: #3a2010;
   --hud-radius: 6px;
+  --mod-veil: #0000;
+  --mod-open: #fff1c4;
+}
+/* The person's brightness: softer at dusk, dark at night, strong in sunlight */
+:root[data-palette='dusk'] {
+  --globe-ui-surface: #331c0e;
+  --globe-ui-surface-strong: #281508;
+  --globe-ui-fg: #dcc79f;
+  --globe-ui-muted: #b8976a;
+  --globe-ui-border: #8f6e34;
+  --hud-accent: #b08a40;
+  --mod-veil: #0c050166;
+  --mod-open: #dcc79f;
+}
+:root[data-palette='night'] {
+  --globe-ui-surface: #150b05;
+  --globe-ui-surface-strong: #100803;
+  --globe-ui-fg: #b9803f;
+  --globe-ui-muted: #906334;
+  --globe-ui-border: #4f3917;
+  --hud-accent: #8a6426;
+  --hud-accent-fg: #100803;
+  --mod-veil: #080301cc;
+  --mod-open: #b9803f;
+}
+:root[data-palette='bright'] {
+  --globe-ui-surface: #241106;
+  --globe-ui-surface-strong: #1c0d04;
+  --globe-ui-fg: #ffffff;
+  --globe-ui-muted: #ffe9c2;
+  --globe-ui-border: #ffcf75;
+  --hud-accent: #ffcf75;
+  --mod-veil: #1c0d04b3;
+  --mod-open: #ffffff;
 }
 [data-part='instruments'] > *, [data-part='boat-card'], [data-part='motor'], [data-part='anchor'], [data-part='sails'], [data-part='helm'] > *,
 [data-part='camera'] button, [data-part='photo'], [data-part='fullscreen'], [data-part='minimap'][data-state='collapsed'] {
-  background: var(--image-wood) !important;
-  border: 2px solid #c89b4a !important;
+  background: linear-gradient(var(--mod-veil), var(--mod-veil)), var(--image-wood) !important;
+  border: 2px solid var(--globe-ui-border) !important;
   border-radius: 6px !important;
   box-shadow: inset 0 0 14px #0008, 0 4px 12px #0007 !important;
 }
@@ -40,11 +74,11 @@ export default `MarineVerse mod 1: Classic
   font-family: Georgia, 'Times New Roman', serif;
 }
 [data-part='minimap'][data-state='expanded'] {
-  border: 3px solid #c89b4a;
+  border: 3px solid var(--globe-ui-border);
   border-radius: 6px !important;
 }
 [data-part][aria-expanded='true'] {
-  border-color: #fff1c4 !important;
+  border-color: var(--mod-open) !important;
 }
 /* These letters are wide: all of "Down 5 m" still fits */
 [data-part='motor'], [data-part='anchor'], [data-part='sails'] {
@@ -85,6 +119,9 @@ export default `MarineVerse mod 1: Classic
 }
 [data-screen='phone'] [data-part='motor'] {
   padding-bottom: 6px;
+}
+[data-palette='night'] [data-part='joystick'] > * > div:last-child {
+  opacity: 0.55;
 }
 
 === script.js
@@ -131,6 +168,12 @@ mv.on('frame', ({ ctx, width, height, boat }) => {
   ctx.restore();
   ctx.fillStyle = '#b3261e';
   ctx.fillRect(-1, -size - 3, 2, 16);
+  // Darker at dusk and at night, only where there is a compass
+  const dark = { dusk: 0.35, night: 0.78 }[mv.palette];
+  if (!dark) return;
+  ctx.globalCompositeOperation = 'source-atop';
+  ctx.fillStyle = 'rgba(12, 4, 0, ' + dark + ')';
+  ctx.fillRect(-size - 7, -size - 7, size * 2 + 14, size * 2 + 14);
 });
 
 === images.json

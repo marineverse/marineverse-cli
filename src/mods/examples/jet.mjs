@@ -47,7 +47,38 @@ export default `MarineVerse mod 1: Jet HUD
   --globe-ui-font: ui-monospace, Menlo, Consolas, monospace;
   --globe-ui-font-mono: var(--globe-ui-font); /* the numbers */
 }
+/* The brightness the person chose, or the sun: dusk, night, and sunlight on the screen */
+:root[data-palette="dusk"] {
+  --globe-ui-surface: #00100ae0;
+  --globe-ui-surface-strong: #00100af2;
+  --globe-ui-fg: #4fc478;
+  --globe-ui-muted: #3f9f62;
+  --globe-ui-border: #4fc47877;
+  --hud-accent: #4fc478;
+  --hud-accent-fg: #00140a;
+}
+:root[data-palette="night"] {
+  --globe-ui-surface: #000805e6;
+  --globe-ui-surface-strong: #000805f2;
+  --globe-ui-fg: #2c8a4c;
+  --globe-ui-muted: #236d3d;
+  --globe-ui-border: #2c8a4c77;
+  --hud-accent: #2c8a4c;
+  --hud-accent-fg: #000805;
+  --hud-port: #8a3a3a;
+  --hud-stbd: #2c8a4c;
+}
+:root[data-palette="bright"] {
+  --globe-ui-surface: #000a05;
+  --globe-ui-surface-strong: #000a05;
+  --globe-ui-fg: #b4ffcc;
+  --globe-ui-muted: #8affb0;
+  --globe-ui-border: #b4ffcc;
+  --hud-accent: #8affb0;
+  --hud-accent-fg: #000a05;
+}
 [data-picture] { filter: brightness(0.8) saturate(0.85); }
+[data-palette="night"] [data-picture] { filter: saturate(0.85); }
 [data-part="camera"] > button, [data-part="fullscreen"] { border-radius: 0 !important; }
 /* Without the little arrows "Down 25 m" fits */
 [data-part="motor"] > svg:last-of-type, [data-part="anchor"] > svg:last-of-type, [data-part="sails"] > svg:last-of-type { display: none; }
@@ -63,8 +94,12 @@ export default `MarineVerse mod 1: Jet HUD
 
 === script.js
 // Fighter jet head-up display: heading tape, two speed tapes, wind arrow.
-const GREEN = '#6dff9c';
-const DARK = 'rgba(0, 20, 10, 0.6)';
+// [light, the dark around it] for the brightness of the view
+const colors = {
+  day: ['#6dff9c', 'rgba(0, 20, 10, 0.6)'], bright: ['#b4ffcc', 'rgba(0, 10, 5, 0.9)'],
+  dusk: ['#4fc478', 'rgba(0, 16, 10, 0.6)'], night: ['#2c8a4c', 'rgba(0, 8, 5, 0.7)'],
+};
+let [GREEN, DARK] = colors.day;
 const FONT = 'ui-monospace, Menlo, Consolas, monospace';
 const known = v => typeof v === 'number' && isFinite(v);
 
@@ -180,6 +215,7 @@ const clear = (left, top, width, height) => !Object.entries(mv.parts).some(([id,
 
 mv.on('frame', ({ ctx, width, height, boat }) => {
   if (!boat) return;
+  [GREEN, DARK] = colors[mv.palette];
   const cx = width / 2, cy = height / 2;
   if (width <= 700 || height <= 500) {
     // A phone: the bar has the numbers, only the wind is drawn, where the buttons leave room for it
